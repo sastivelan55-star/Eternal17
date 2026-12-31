@@ -1,0 +1,33 @@
+{
+  "browser": "159.0.4402.78",
+  "samples": [
+    {
+      "enemies": 1,
+      "fps": 42.9,
+      "msPerFrame": 23.29,
+      "calls": 106,
+      "triangles": 249395
+    },
+    {
+      "enemies": 3,
+      "fps": 48.4,
+      "msPerFrame": 20.64,
+      "calls": 165,
+      "triangles": 250523
+    },
+    {
+      "enemies": 5,
+      "fps": 49.8,
+      "msPerFrame": 20.07,
+      "calls": 241,
+      "triangles": 254991
+    },
+    {
+      "enemies": 10,
+      "fps": 46.8,
+      "msPerFrame": 21.36,
+      "calls": 357,
+      "triangles": 260159
+    }
+  ]
+}

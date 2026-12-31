@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-31T04:58:12.255Z",
+  "creatures": [
+    {
+      "id": "hollow-beast",
+      "glbBytes": 23392,
+      "height": 1.54,
+      "joints": 21,
+      "meshes": 52,
+      "triangles": 2248
+    },
+    {
+      "id": "stone-guardian",
+      "glbBytes": 11244,
+      "height": 4.19,
+      "joints": 12,
+      "meshes": 34,
+      "triangles": 532
+    },
+    {
+      "id": "shadow-walker",
+      "glbBytes": 12372,
+      "height": 2.168,
+      "joints": 14,
+      "meshes": 25,
+      "triangles": 596
+    },
+    {
+      "id": "venom-queen",
+      "glbBytes": 19256,
+      "height": 2.248,
+      "joints": 14,
+      "meshes": 32,
+      "triangles": 3540
+    },
+    {
+      "id": "fallen-seraph",
+      "glbBytes": 16080,
+      "height": 2.648,
+      "joints": 16,
+      "meshes": 42,
+      "triangles": 800
+    },
+    {
+      "id": "forgotten-reflection",
+      "glbBytes": 13488,
+      "height": 1.99,
+      "joints": 13,
+      "meshes": 27,
+      "triangles": 628
+    }
+  ]
+}

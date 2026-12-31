@@ -1,0 +1,210 @@
+.p5-hud-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: "Cinzel", Georgia, serif;
+  color: #e8e1d2;
+  z-index: 15;
+}
+
+.p5-hud-standard-list {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+
+.p5-std-card {
+  min-width: 155px;
+  padding: 6px 9px;
+  background: rgba(9, 10, 13, 0.78);
+  border: 1px solid rgba(201, 165, 106, 0.42);
+  font-size: 11px;
+}
+
+.p5-std-card.targeted {
+  border-color: #c9a56a;
+  box-shadow: 0 0 10px rgba(201, 165, 106, 0.25);
+}
+
+.p5-std-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  letter-spacing: 0.04em;
+}
+
+.p5-hud-elite-wrap {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+}
+
+.p5-elite-card {
+  min-width: 290px;
+  padding: 8px 12px;
+  background: rgba(9, 10, 13, 0.84);
+  border: 1px solid #c9a56a;
+}
+
+.p5-elite-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+  margin-bottom: 5px;
+}
+
+.p5-state-tag {
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  color: #c9a56a;
+}
+
+.p5-wp-note {
+  margin-top: 4px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  color: #68b7d9;
+}
+
+.p5-bar-track {
+  height: 7px;
+  background: #1a1518;
+  border: 1px solid rgba(201, 165, 106, 0.35);
+  overflow: hidden;
+}
+
+.p5-bar-track.thin {
+  height: 4px;
+  margin-top: 3px;
+  border-color: rgba(201, 165, 106, 0.2);
+}
+
+.p5-bar-hp {
+  height: 100%;
+  background: linear-gradient(90deg, #4d101a, #a52b32);
+  transition: width 80ms linear;
+}
+
+.p5-bar-pos {
+  height: 100%;
+  background: linear-gradient(90deg, #8e7041, #c9a56a);
+  transition: width 80ms linear;
+}
+
+.p5-hud-boss-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(600px, 52vw);
+}
+
+.p5-boss-card {
+  padding: 10px 16px 12px;
+  background: rgba(9, 10, 13, 0.88);
+  border: 1px solid #c9a56a;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+
+.p5-boss-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.p5-boss-name {
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: #e8e1d2;
+}
+
+.p5-boss-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  color: #c9a56a;
+}
+
+.p5-boss-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.p5-phase-pips {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.p5-phase-pip {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1px solid #c9a56a;
+}
+
+.p5-phase-pip.active {
+  background: #a52b32;
+}
+
+.p5-boss-bar {
+  height: 11px;
+  background: #171215;
+  border: 1px solid #c9a56a;
+}
+
+.p5-boss-posture {
+  height: 4px;
+  margin-top: 4px;
+  background: #171215;
+}
+
+.p5-boss-wp {
+  margin-top: 5px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  color: #68b7d9;
+  letter-spacing: 0.05em;
+}
+
+.p5-hud-banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 10px 28px;
+  background: rgba(9, 10, 13, 0.78);
+  border-top: 1px solid #c9a56a;
+  border-bottom: 1px solid #c9a56a;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.p5-hud-banner.visible {
+  opacity: 1;
+}
+
+.p5-banner-title {
+  font-size: 22px;
+  letter-spacing: 0.18em;
+  color: #e8e1d2;
+}
+
+.p5-banner-sub {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 15px;
+  color: #c9a56a;
+  margin-top: 3px;
+}

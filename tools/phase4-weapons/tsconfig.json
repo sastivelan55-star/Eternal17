@@ -1,1 +1,0 @@
-{"extends":"../../tsconfig.json","compilerOptions":{"allowImportingTsExtensions":true},"include":["../../src/weapon-system/**/*.ts","../../tests/phase4-weapons/**/*.ts"]}
