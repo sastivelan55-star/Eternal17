@@ -3,3 +3,8 @@ dist/
 .cache/
 *.log
 
+.vercel/
+.env*
+character-pipeline/assets/
+character-pipeline/generated/
+character-pipeline/source-packs/
