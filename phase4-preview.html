@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ETERNAL 17 — The Forgotten Armoury</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="3D weapon inspection. Drag to rotate. Scroll to zoom."
+    ></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="brand"><img src="/favicon.svg" alt="" />ETERNAL 17</div>
+      <h1>The Forgotten Armoury</h1>
+      <button id="options" aria-label="Preview settings">
+        ⚙ <span>Settings</span>
+      </button>
+    </header>
+    <div id="optionsMenu" hidden>
+      <label
+        ><input id="all" type="checkbox" checked /> Unlock ordinary
+        weapons</label
+      ><label><input id="reduce" type="checkbox" /> Reduced flashes</label
+      ><label><input id="low" type="checkbox" /> Low effects</label
+      ><button id="concept">Sealed model study</button><small id="perf"></small>
+    </div>
+    <main>
+      <aside>
+        <h3>Weaponry</h3>
+        <nav id="list"></nav>
+        <div id="locked"></div>
+      </aside>
+      <section id="details"></section>
+    </main>
+    <div id="center">
+      <div id="notice" role="status"></div>
+      <div id="track" hidden></div>
+      <div class="modes">
+        <button id="inspect">Inspect</button
+        ><button id="trial">Combat trial</button>
+      </div>
+    </div>
+    <footer>
+      <div>
+        <button id="wheelBtn"><kbd>T</kbd> Weapon wheel</button
+        ><button id="reset"><kbd>R</kbd> Reset view</button>
+      </div>
+      <span id="hint">Drag to rotate &nbsp; · &nbsp; Scroll to zoom</span>
+      <div>
+        <button id="back"><kbd>Esc</kbd> Back</button
+        ><button id="equip"><kbd>Enter</kbd> Equip</button>
+      </div>
+    </footer>
+    <div id="wheel" role="dialog" aria-label="Weapon wheel">
+      <div class="disc">
+        <div id="wheelText"></div>
+        <div id="choices"></div>
+      </div>
+      <h3>Release T to equip &nbsp; · &nbsp; Esc to cancel</h3>
+    </div>
+    <script type="module" src="/src/weapon-system/preview/main.ts"></script>
+  </body>
+</html>
