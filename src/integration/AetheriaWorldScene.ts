@@ -63,6 +63,11 @@ import type { SealId } from "../divine-puzzles/DivineSealTypes";
 import { NpcManager } from "../npc-system/NpcManager";
 import type { NpcId } from "../npc-system/NpcTypes";
 import { ReapingDirector } from "../reaping/ReapingDirector";
+import { AwakenedPowers } from "../story-system/AwakenedPowers";
+import {
+  createInitialStoryState,
+  type StoryProgressionState,
+} from "../story-system/StoryTypes";
 import type { ResetCoordinator } from "../world-reset/ResetCoordinator";
 
 export interface UnifiedSceneCallbacks {
@@ -72,6 +77,7 @@ export interface UnifiedSceneCallbacks {
   onEchoCounter?: () => void;
   onOpenDialogue?: (npcId: NpcId) => void;
   onOpenPuzzle?: (sealId: SealId) => void;
+  onOpenElyon?: (gatewayUnlocked: boolean) => void;
 }
 
 export class AetheriaWorldScene {
@@ -117,6 +123,8 @@ export class AetheriaWorldScene {
   puzzles?: DivinePuzzleManager;
   sealShrines?: SealShrines;
   reapingDirector?: ReapingDirector;
+  awakenedPowers?: AwakenedPowers;
+  story: StoryProgressionState = createInitialStoryState();
   lyraTrust = 0;
   braceletKept = false;
   private dialogueCamTarget: T.Vector3 | null = null;
@@ -158,6 +166,7 @@ export class AetheriaWorldScene {
       completedSeals?: readonly string[];
       lyraTrust?: number;
       braceletKept?: boolean;
+      storyState?: StoryProgressionState;
     } = {},
   ): void {
     if (!this.world) {
@@ -264,6 +273,7 @@ export class AetheriaWorldScene {
           this.callbacks.onBossBanner?.(label.toUpperCase(), `Phase ${phase}`),
         onCameraImpulse: (s) => this.player?.view.triggerImpulse(s),
         isCinematicActive: () => Boolean(this.monsterCinematics?.active),
+        isDivineShieldActive: () => Boolean(this.awakenedPowers && this.awakenedPowers.shieldTimer > 0),
       },
       options.reflectionTendencies ?? null,
     );
@@ -322,6 +332,10 @@ export class AetheriaWorldScene {
     );
     this.puzzles = new DivinePuzzleManager(options.completedSeals ?? []);
     this.sealShrines = new SealShrines(this.scene, this.heightMap);
+    this.awakenedPowers = new AwakenedPowers(this.scene);
+    this.story = options.storyState
+      ? { ...options.storyState, unlockedPowers: [...options.storyState.unlockedPowers] }
+      : createInitialStoryState();
     this.lyraTrust = options.lyraTrust ?? 0;
     this.braceletKept = options.braceletKept ?? false;
 
@@ -448,7 +462,10 @@ export class AetheriaWorldScene {
       const nearNpc = this.npcs?.findNearestInteractable(pos);
       const nearSeal = this.puzzles?.findNearestSeal(pos);
       const scar = this.memoryScars?.inspectNearest(pos);
-      if (nearNpc) {
+      const nearElyon = Math.hypot(pos.x - 222, pos.z - -238) <= 5.5;
+      if (nearElyon) {
+        this.callbacks.onOpenElyon?.(Boolean(this.puzzles?.gatewayUnlocked));
+      } else if (nearNpc) {
         this.dialogueCamTarget = nearNpc.position.clone();
         this.callbacks.onOpenDialogue?.(nearNpc.profile.id);
       } else if (nearSeal) {
@@ -474,12 +491,40 @@ export class AetheriaWorldScene {
     if (input.pressed.has("KeyG")) {
       this.triggerEchoMemory();
     }
+    if (this.story.divineAwakened && this.awakenedPowers) {
+      if (input.pressed.has("KeyV")) {
+        const hits = this.awakenedPowers.triggerLightningStrike(pos, this.enemies);
+        this.callbacks.onDiscovery?.("LIGHTNING STRIKE", `Divine wrath struck ${hits} foe(s)`);
+      }
+      if (input.pressed.has("KeyT")) {
+        this.awakenedPowers.triggerTimeDistortion();
+        this.callbacks.onDiscovery?.("TIME DISTORTION", "Enemies slowed by Aureon's grace");
+      }
+      if (input.pressed.has("KeyB")) {
+        this.awakenedPowers.triggerDivineShield();
+        this.callbacks.onDiscovery?.("DIVINE SHIELD", "Celestial barrier active");
+      }
+      if (input.pressed.has("KeyY")) {
+        const dest = this.awakenedPowers.triggerTeleportDash(
+          pos,
+          this.player.motor.yaw,
+          (x, z) => this.heightMap?.sampleHeight(x, z) ?? pos.y,
+        );
+        if (dest) {
+          this.chunks?.update({ x: dest.x, y: dest.y, z: dest.z });
+          this.player.motor.teleportTo(dest.x, dest.z, dest.y);
+          this.callbacks.onDiscovery?.("TELEPORT DASH", "Phase-stepped through Aetheria");
+        }
+      }
+    }
 
     if (input.pressed.has("KeyL")) {
       this.toggleLockOn();
     }
 
-    this.enemies?.step(1 / 60);
+    const enemyStep =
+      (1 / 60) * (this.awakenedPowers && this.awakenedPowers.timeDistortionTimer > 0 ? 0.35 : 1);
+    this.enemies?.step(enemyStep);
     this.syncEnemyRigs();
   }
 
@@ -811,6 +856,7 @@ export class AetheriaWorldScene {
       : [];
     this.npcs?.update(dt, pos, effectiveTime, threatPositions);
     this.sealShrines?.update(dt, this.puzzles);
+    this.awakenedPowers?.update(dt, this.story.divineAwakened, pos, s.reduced);
 
     const cycleState = this.cycleManagerRef?.state ?? "PEACEFUL";
     this.reapingEffects?.update(dt, pos, {
@@ -864,6 +910,7 @@ export class AetheriaWorldScene {
     this.reapingEffects?.dispose();
     this.npcs?.dispose();
     this.sealShrines?.dispose();
+    this.awakenedPowers?.dispose();
     this.worldEvents?.clear();
     this.menuSun?.shadow.dispose();
     this.player?.dispose();

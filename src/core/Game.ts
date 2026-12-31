@@ -17,6 +17,8 @@ import { UnifiedHUD } from "../integration/UnifiedHUD";
 import { CycleManager } from "../cycle-system/CycleManager";
 import { ReapingCinematics } from "../cycle-cinematics/ReapingCinematics";
 import { ResetCoordinator } from "../world-reset/ResetCoordinator";
+import { OpeningPrologue } from "../story-system/OpeningPrologue";
+import { OpeningGodBattle } from "../story-system/OpeningGodBattle";
 import { restore as restoreWeaponProgress, serialize as serializeWeaponProgress } from "../weapon-system/inventory/progress";
 
 const paint = () =>
@@ -40,6 +42,8 @@ export class Game {
   cycleManager = new CycleManager(this.state.clock);
   resetCoordinator = new ResetCoordinator(this.cycleManager);
   private reapingCinema?: ReapingCinematics;
+  private prologue?: OpeningPrologue;
+  private godBattle?: OpeningGodBattle;
   private availableSave: SaveV3 | null = null;
   private playtime = 0;
   private events = new AbortController();
@@ -197,6 +201,7 @@ export class Game {
               completedSeals: resumeSave.seals,
               lyraTrust: resumeSave.lyraTrust,
               braceletKept: resumeSave.braceletKept,
+              storyState: resumeSave.storyState,
             }
           : { cycleManager: this.cycleManager },
         {
@@ -205,6 +210,7 @@ export class Game {
           onEchoCounter: () => this.hud?.showDiscovery("ECHO COUNTER", "Perfect Parry Riposte"),
           onOpenDialogue: (npcId) => this.hud?.openDialogue(npcId),
           onOpenPuzzle: (sealId) => this.hud?.openPuzzle(sealId),
+          onOpenElyon: (unlocked) => this.hud?.openElyon(unlocked),
         },
       );
       this.configure();
@@ -232,7 +238,7 @@ export class Game {
         }
         this.speed = 1;
       }
-      this.show(world ? (resumeSave ? "DEVELOPMENT_WORLD" : "CINEMATIC") : "MAIN_MENU");
+      this.show(world ? (resumeSave ? "DEVELOPMENT_WORLD" : "PROLOGUE") : "MAIN_MENU");
       progress(100);
       if (!document.hidden) this.loop.start();
     } catch (e) {
@@ -314,6 +320,7 @@ export class Game {
       echoRecords: s.echoPlayback ? [...s.echoPlayback.getRecords()] : [],
       lyraTrust: s.lyraTrust,
       braceletKept: s.braceletKept,
+      storyState: s.story,
     };
     await this.saves.saveSlot(save);
     this.availableSave = save;
@@ -377,6 +384,10 @@ export class Game {
   private show(next: State) {
     this.intro?.dispose();
     this.intro = undefined;
+    this.prologue?.dispose();
+    this.prologue = undefined;
+    this.godBattle?.dispose();
+    this.godBattle = undefined;
     this.hud?.dispose();
     this.hud = undefined;
 
@@ -425,6 +436,17 @@ export class Game {
         break;
       case "CREDITS":
         info(root, "Credits", credits, this.back);
+        break;
+      case "PROLOGUE":
+        this.prologue = new OpeningPrologue(root, this.settings.reduced, () => {
+          this.show("GOD_BATTLE");
+        });
+        break;
+      case "GOD_BATTLE":
+        this.godBattle = new OpeningGodBattle(root, () => {
+          if (scene) scene.story.openingCompleted = true;
+          this.show("CINEMATIC");
+        });
         break;
       case "CINEMATIC":
         this.intro = new CinematicDirector(
@@ -505,6 +527,14 @@ export class Game {
       return;
     }
     if (e.code === "Escape") {
+      if (this.prologue) {
+        this.prologue.skip();
+        return;
+      }
+      if (this.godBattle) {
+        this.godBattle.skip();
+        return;
+      }
       if (this.reapingCinema?.rebirthActive && this.cycleManager.cycle >= 2) {
         this.reapingCinema.skip();
         return;
@@ -542,7 +572,22 @@ export class Game {
   }
 
   private frame(dt: number, alpha = 1) {
-    const scene = this.scenes.current!;
+    if (this.state.state === "PROLOGUE" && this.prologue) {
+      this.prologue.update(dt, innerWidth / Math.max(1, innerHeight));
+      this.input.flush();
+      this.renderer.render(this.prologue.scene, this.prologue.camera);
+      return;
+    }
+
+    if (this.state.state === "GOD_BATTLE" && this.godBattle) {
+      this.godBattle.update(dt, this.input, innerWidth / Math.max(1, innerHeight));
+      this.input.flush();
+      this.renderer.render(this.godBattle.scene, this.godBattle.camera);
+      return;
+    }
+
+    const scene = this.scenes.current;
+    if (!scene) return;
     const active = this.input.active && !this.hud?.anyOverlayOpen;
     if (this.intro?.update(dt)) this.resume(false);
 
@@ -550,7 +595,9 @@ export class Game {
       if (this.reapingCinema?.rebirthActive) {
         this.reapingCinema.update(dt, this.cycleManager.cycle, this.cycleManager.cycle >= 2);
       } else {
-        this.cycleManager.tick(dt, import.meta.env.DEV ? this.speed : 1);
+        if (!scene.story.countdownFrozen) {
+          this.cycleManager.tick(dt, import.meta.env.DEV ? this.speed : 1);
+        }
         this.playtime += dt;
 
         if (scene.world && scene.player) {
@@ -646,6 +693,8 @@ export class Game {
   dispose() {
     this.loop.stop();
     this.intro?.dispose();
+    this.prologue?.dispose();
+    this.godBattle?.dispose();
     this.reapingCinema?.dispose();
     this.hud?.dispose();
     this.events.abort();

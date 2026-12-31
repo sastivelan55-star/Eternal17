@@ -3,6 +3,7 @@ import type { CycleSummary } from "../cycle-system/CycleHistory";
 import type { PlayerTendencySnapshot } from "../enemy-system/types";
 import type { EchoRecord } from "../memory-system/EchoPlayback";
 import type { MemorySnapshot } from "../memory-system/MemoryManager";
+import type { StoryProgressionState } from "../story-system/StoryTypes";
 
 export interface SaveV1 {
   version: 1;
@@ -41,6 +42,7 @@ export interface SaveV3 extends Omit<SaveV2, "version"> {
   echoRecords?: EchoRecord[];
   lyraTrust?: number;
   braceletKept?: boolean;
+  storyState?: StoryProgressionState;
 }
 
 export function validate(data: unknown): data is SaveV1 {

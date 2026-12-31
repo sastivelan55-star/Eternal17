@@ -30,6 +30,7 @@ export interface ProductionPortCallbacks {
   onRequestBossIntro?: (enemyId: EnemyId, instanceId: string) => Promise<void>;
   onCameraImpulse?: (strength: number) => void;
   isCinematicActive?: () => boolean;
+  isDivineShieldActive?: () => boolean;
 }
 
 export class ProductionEnemyPorts implements EnemySystemPorts {
@@ -137,6 +138,9 @@ export class ProductionEnemyPorts implements EnemySystemPorts {
       this.claimedAttackKeys.add(request.attackInstanceId);
       if (this.claimedAttackKeys.size > 256) this.claimedAttackKeys.clear();
 
+      if (this.callbacks.isDivineShieldActive?.()) {
+        return { accepted: false, blocked: true, parried: false, dodged: false, damageApplied: 0 };
+      }
       if (this.player.motor.iframeTimer > 0 && request.dodgeable) {
         return { accepted: false, blocked: false, parried: false, dodged: true, damageApplied: 0 };
       }

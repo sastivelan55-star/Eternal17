@@ -731,3 +731,96 @@
   color: #7ee3f7;
   font-weight: 600;
 }
+
+/* Phase 9 — Prologue & Opening God Battle */
+.p9-prologue-overlay,
+.p9-god-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4vh 5vw;
+}
+
+.p9-prologue-overlay {
+  justify-content: flex-end;
+  background: linear-gradient(180deg, transparent 55%, rgba(6, 7, 10, 0.85));
+}
+
+.p9-prologue-card,
+.p9-timeskip-card {
+  margin: 0 auto;
+  max-width: 680px;
+  text-align: center;
+  background: rgba(10, 12, 17, 0.88);
+  border: 1px solid #c9a56a;
+  padding: 20px 28px;
+  color: #e8e1d2;
+}
+
+.p9-timeskip-card {
+  margin-top: 28vh;
+}
+
+.p9-prologue-realm,
+.p9-timeskip-card h2 {
+  letter-spacing: 0.16em;
+  color: #e4c68b;
+  margin: 0 0 8px;
+}
+
+.p9-prologue-sub,
+.p9-timeskip-card p {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+
+.p9-god-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  color: #e4c68b;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.p9-bar {
+  height: 10px;
+  margin-top: 6px;
+  background: rgba(20, 22, 28, 0.85);
+  border: 1px solid #c9a56a;
+}
+
+.p9-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #68b7d9, #f2d28b);
+}
+
+.p9-bar.crimson i {
+  background: linear-gradient(90deg, #7d1925, #e24352);
+}
+
+.p9-god-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(10, 12, 17, 0.82);
+  border: 1px solid rgba(201, 165, 106, 0.45);
+  padding: 8px 16px;
+  color: #ded6c6;
+  font-size: 12px;
+}
+
+.p9-skip-btn {
+  background: #1b202b;
+  color: #e8e1d2;
+  border: 1px solid #c9a56a;
+  padding: 6px 14px;
+  cursor: pointer;
+}

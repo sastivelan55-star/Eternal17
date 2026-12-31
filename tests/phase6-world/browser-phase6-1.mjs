@@ -33,8 +33,12 @@ try {
   await page.locator("nav").waitFor({ timeout: 20000 });
   await page.screenshot({ path: "docs/phase-6/screenshots/01-main-menu.png" });
 
-  // 1. Start New Game -> Skip intro -> Dawnfall Village
+  // 1. Start New Game -> Skip Prologue, God Battle & Intro -> Dawnfall Village
   await page.getByRole("button", { name: "New Game", exact: true }).click();
+  await page.locator(".p9-prologue-overlay").waitFor({ timeout: 20000 });
+  await page.keyboard.press("Escape");
+  await page.locator(".p9-god-overlay").waitFor({ timeout: 20000 });
+  await page.keyboard.press("Escape");
   await page.locator(".cinema").waitFor({ timeout: 20000 });
   await page.keyboard.press("Escape");
   await page.locator(".u61-hud").waitFor({ timeout: 20000 });
@@ -84,6 +88,10 @@ try {
 
   // Sample production frame budget in second session
   await page.getByRole("button", { name: "New Game", exact: true }).click();
+  await page.locator(".p9-prologue-overlay").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".p9-god-overlay").waitFor();
+  await page.keyboard.press("Escape");
   await page.locator(".cinema").waitFor();
   await page.keyboard.press("Escape");
   await page.locator(".u61-hud").waitFor();

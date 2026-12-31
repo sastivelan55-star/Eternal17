@@ -290,6 +290,16 @@ export class WeaponCombatBridge {
     );
   }
 
+  unlockDivineBlade(): void {
+    if (!this.armoury.progress.owned.includes("divine_blade" as never)) {
+      this.armoury.progress.owned.push("divine_blade" as never);
+    }
+    if (!this.armoury.progress.abilities.includes("divine_blade" as never)) {
+      this.armoury.progress.abilities.push("divine_blade" as never);
+    }
+    this.requestSwitch("divine_blade" as Ordinary, true);
+  }
+
   dispose(): void {
     this.loadout.dispose();
     this.trails.dispose();

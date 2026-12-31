@@ -7,6 +7,7 @@ import { DialogueUI } from "../npc-system/DialogueUI";
 import type { NpcId } from "../npc-system/NpcTypes";
 import { PuzzleUI } from "../divine-puzzles/PuzzleUI";
 import type { SealId } from "../divine-puzzles/DivineSealTypes";
+import { ElyonAwakening } from "../story-system/ElyonAwakening";
 import { AETHERIA_LOCATIONS } from "../open-world/core/WorldRegistry";
 import type { LocationId, WeatherProfileId } from "../open-world/types";
 import { weapon } from "../weapon-system/config/registry";
@@ -49,6 +50,7 @@ export class UnifiedHUD {
   private journal?: MemoryJournal;
   private dialogue?: DialogueUI;
   private puzzleUi?: PuzzleUI;
+  private elyonUi?: ElyonAwakening;
   private wheelModal: HTMLElement;
   private equipModal: HTMLElement;
   private mapModal: HTMLElement;
@@ -126,6 +128,19 @@ export class UnifiedHUD {
         () => this.onOverlayChanged(this.anyOverlayOpen),
       );
     }
+    this.elyonUi = new ElyonAwakening(
+      this.scene.scene,
+      this.root,
+      this.scene.story,
+      () => {
+        this.scene.combat?.unlockDivineBlade();
+        this.showBossBanner(
+          "DIVINE AWAKENING",
+          "Divine Blade & Celestial Powers Unlocked · Time Frozen",
+        );
+      },
+      () => this.onOverlayChanged(this.anyOverlayOpen),
+    );
     this.dialogue = new DialogueUI(this.root, {
       onEffect: (effect, npcId) => {
         if (effect === "give_bracelet") {
@@ -174,6 +189,19 @@ export class UnifiedHUD {
         () => this.onOverlayChanged(this.anyOverlayOpen),
       );
     }
+    this.elyonUi = new ElyonAwakening(
+      this.scene.scene,
+      this.root,
+      this.scene.story,
+      () => {
+        this.scene.combat?.unlockDivineBlade();
+        this.showBossBanner(
+          "DIVINE AWAKENING",
+          "Divine Blade & Celestial Powers Unlocked · Time Frozen",
+        );
+      },
+      () => this.onOverlayChanged(this.anyOverlayOpen),
+    );
 
     // Weapon Wheel Overlay (Tab)
     this.wheelModal = document.createElement("div");
@@ -217,6 +245,19 @@ export class UnifiedHUD {
     this.mapCanvas = this.mapModal.querySelector("canvas")!;
 
     this.wireOverlayEvents();
+    this.elyonUi = new ElyonAwakening(
+      this.scene.scene,
+      this.root,
+      this.scene.story,
+      () => {
+        this.scene.combat?.unlockDivineBlade();
+        this.showBossBanner(
+          "DIVINE AWAKENING",
+          "Divine Blade & Celestial Powers Unlocked · Time Frozen",
+        );
+      },
+      () => this.onOverlayChanged(this.anyOverlayOpen),
+    );
     if (this.isDev) this.buildDevDrawer();
   }
 
@@ -366,8 +407,19 @@ export class UnifiedHUD {
       this.mapOpen ||
       Boolean(this.journal?.open) ||
       Boolean(this.dialogue?.open) ||
-      Boolean(this.puzzleUi?.open)
+      Boolean(this.puzzleUi?.open) ||
+      Boolean(this.elyonUi?.open)
     );
+  }
+
+  openElyon(gatewayUnlocked: boolean): void {
+    if (!this.elyonUi) return;
+    this.wheelOpen = this.equipOpen = this.mapOpen = false;
+    this.journal?.toggle(false);
+    this.dialogue?.close();
+    this.puzzleUi?.close();
+    this.elyonUi.openEncounter(gatewayUnlocked);
+    this.syncOverlays();
   }
 
   openDialogue(npcId: NpcId): void {
@@ -397,6 +449,7 @@ export class UnifiedHUD {
   closeAllPhase8Overlays(): void {
     this.dialogue?.close();
     this.puzzleUi?.close();
+    this.elyonUi?.close();
   }
 
   toggleJournal(force?: boolean): void {
@@ -501,11 +554,16 @@ export class UnifiedHUD {
     const rem = info?.remaining ?? 1020;
     const isReaping = info?.state === "RESOURCE_EXTRACTION" || info?.state === "MONSTER_INVASION" || info?.state === "WORLD_COLLAPSE";
 
-    this.timerEl.textContent = isReaping ? "THE REAPING" : cycleDisplay;
+    this.timerEl.textContent = this.scene.story.countdownFrozen
+      ? "FROZEN"
+      : isReaping
+        ? "THE REAPING"
+        : cycleDisplay;
     const sealsDone = this.scene.puzzles?.completedCount ?? 0;
-    const questLine =
-      sealsDone >= 5
-        ? "Quest: Enter the Celestial Gateway (5/5 Seals)"
+    const questLine = this.scene.story.divineAwakened
+      ? "Quest: Ascend to the Throne of Ruin (Awakened)"
+      : sealsDone >= 5
+        ? "Quest: Speak with Elyon at Celestial Gateway (5/5 Seals)"
         : this.scene.braceletKept
           ? `Quest: Illuminate Five Divine Seals (${sealsDone}/5)`
           : (info?.objective ?? "");
@@ -578,14 +636,18 @@ export class UnifiedHUD {
 
     // Interaction prompt bottom-center (NPC -> Seal -> World Object)
     if (p) {
+      this.elyonUi?.update(dt);
       const nearNpc = this.scene.npcs?.findNearestInteractable(p.motor.position);
       const nearSeal = this.scene.puzzles?.findNearestSeal(p.motor.position);
+      const nearElyon = this.elyonUi?.isNearElyon(p.motor.position) ?? false;
       const nearObj = this.scene.interactions?.findNearest(p.motor.position);
-      const promptText = nearNpc
-        ? `Talk to ${nearNpc.profile.name} [E]`
-        : nearSeal
-          ? `Inspect ${nearSeal.name} [E]`
-          : (nearObj?.prompt ?? "");
+      const promptText = nearElyon
+        ? "Speak with Elyon [E]"
+        : nearNpc
+          ? `Talk to ${nearNpc.profile.name} [E]`
+          : nearSeal
+            ? `Inspect ${nearSeal.name} [E]`
+            : (nearObj?.prompt ?? "");
       this.promptEl.textContent = promptText;
       this.promptEl.classList.toggle("visible", Boolean(promptText));
     }
@@ -605,6 +667,19 @@ export class UnifiedHUD {
         this.scene.discovery.discovered,
       );
     }
+    this.elyonUi = new ElyonAwakening(
+      this.scene.scene,
+      this.root,
+      this.scene.story,
+      () => {
+        this.scene.combat?.unlockDivineBlade();
+        this.showBossBanner(
+          "DIVINE AWAKENING",
+          "Divine Blade & Celestial Powers Unlocked · Time Frozen",
+        );
+      },
+      () => this.onOverlayChanged(this.anyOverlayOpen),
+    );
   }
 
   dispose(): void {
@@ -612,6 +687,7 @@ export class UnifiedHUD {
     this.journal?.dispose();
     this.dialogue?.dispose();
     this.puzzleUi?.dispose();
+    this.elyonUi?.dispose();
     this.enemyHud.dispose();
     this.root.remove();
   }
