@@ -1,0 +1,148 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #090a0d;
+  color: #e8e1d2;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+.p5-dev-panel {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 252px;
+  max-height: calc(100vh - 135px);
+  overflow-y: auto;
+  background: rgba(9, 10, 13, 0.88);
+  border: 1px solid rgba(201, 165, 106, 0.55);
+  padding: 10px 12px;
+  z-index: 30;
+  font-size: 11px;
+}
+
+.p5-dev-panel.collapsed .p5-dev-body {
+  display: none;
+}
+
+.p5-dev-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(201, 165, 106, 0.35);
+}
+
+.p5-dev-title {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #c9a56a;
+}
+
+.p5-sec-title {
+  margin: 10px 0 5px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #c9a56a;
+}
+
+.p5-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.p5-btn {
+  background: #171b24;
+  color: #e8e1d2;
+  border: 1px solid rgba(201, 165, 106, 0.4);
+  padding: 5px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.p5-btn:hover {
+  border-color: #c9a56a;
+  background: #232836;
+}
+
+.p5-btn.active {
+  border-color: #68b7d9;
+  color: #68b7d9;
+}
+
+.p5-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  cursor: pointer;
+}
+
+.p5-select {
+  width: 100%;
+  background: #171b24;
+  color: #e8e1d2;
+  border: 1px solid rgba(201, 165, 106, 0.4);
+  padding: 4px;
+  font-size: 11px;
+}
+
+.p5-telemetry {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  width: 270px;
+  background: rgba(9, 10, 13, 0.85);
+  border: 1px solid rgba(201, 165, 106, 0.45);
+  padding: 9px 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  z-index: 25;
+  white-space: pre-wrap;
+  line-height: 1.4;
+}
+
+.p5-player-bar {
+  position: fixed;
+  left: 14px;
+  bottom: 18px;
+  width: 240px;
+  background: rgba(9, 10, 13, 0.86);
+  border: 1px solid rgba(201, 165, 106, 0.5);
+  padding: 8px 10px;
+  z-index: 20;
+  font-size: 11px;
+}
+
+.p5-player-hp-track {
+  height: 7px;
+  background: #171215;
+  border: 1px solid #c9a56a;
+  margin: 4px 0;
+}
+
+.p5-player-hp-fill {
+  height: 100%;
+  background: #68b7d9;
+}
+
+.p5-controls-hint {
+  color: #b2aba0;
+  font-size: 10px;
+  line-height: 1.35;
+}

@@ -1,0 +1,12 @@
+Jack GLB / Idle / Idle
+Feet 222.00 30.00 -220.00 / 0.00 m/s | Stamina 100
+Grounded slope 0.0° capsule 1.8 × r0.3
+Orbit 3.81m pitch 10.9 yaw 0.0
+Blade hand | Weapon celestial_spear
+60.1 FPS   16.6 ms
+67 calls   58856 triangles
+94 geometries   8 textures
+Aetheria (25 chunks) / DEVELOPMENT_WORLD / High
+XYZ 222.29  32.08  -216.27 | Enemies 6
+139 bodies
+Cycle 1   01:59 ×1   Civilian panic

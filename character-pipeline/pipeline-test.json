@@ -1,0 +1,25 @@
+{
+    "skin":  "assets\\skins02\\skins\\jartur69_middleage_slavic_male_with_genitals_and_beard\\jartur69_middleage_slavic_male_with_genitals_and_beard.mhmat",
+    "name":  "pipeline-test",
+    "assets":  [
+                   {
+                       "path":  "assets\\makehuman_system_assets\\eyes\\low-poly\\low-poly.mhclo",
+                       "type":  "Eyes"
+                   },
+                   {
+                       "path":  "assets\\makehuman_system_assets\\teeth\\teeth_base\\teeth_base.mhclo",
+                       "type":  "Teeth"
+                   },
+                   {
+                       "path":  "assets\\makehuman_system_assets\\hair\\short03\\short03.mhclo",
+                       "type":  "Hair"
+                   },
+                   {
+                       "path":  "assets\\makehuman_system_assets\\clothes\\male_casualsuit01\\male_casualsuit01.mhclo",
+                       "type":  "Clothes"
+                   }
+               ],
+    "macro":  {
+
+              }
+}
