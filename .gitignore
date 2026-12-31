@@ -3,11 +3,8 @@ dist/
 .cache/
 *.log
 
-<<<<<<< HEAD
-=======
 .vercel/
 .env*
 character-pipeline/assets/
 character-pipeline/generated/
 character-pipeline/source-packs/
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f

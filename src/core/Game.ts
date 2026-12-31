@@ -7,18 +7,12 @@ import { PhysicsWorld } from "../engine/PhysicsWorld";
 import { InputManager } from "../engine/InputManager";
 import { AudioManager } from "../engine/AudioManager";
 import { AssetManager } from "../engine/AssetManager";
-<<<<<<< HEAD
-import { SaveStore } from "../save/SaveStore";
-=======
 import { SaveStore, type SaveV3 } from "../save/SaveStore";
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 import { parse, defaults, storageKey, type Settings } from "../config/Settings";
 import { settingsMenu } from "../ui/SettingsMenu";
 import { controls, credits, info, nav } from "../ui/Menu";
 import { progress, notice } from "../ui/LoadingScreen";
 import { debugKey, updateDebug } from "../ui/DebugOverlay";
-<<<<<<< HEAD
-=======
 import { UnifiedHUD } from "../integration/UnifiedHUD";
 import { CycleManager } from "../cycle-system/CycleManager";
 import { ReapingCinematics } from "../cycle-cinematics/ReapingCinematics";
@@ -26,44 +20,24 @@ import { ResetCoordinator } from "../world-reset/ResetCoordinator";
 import { OpeningPrologue } from "../story-system/OpeningPrologue";
 import { OpeningGodBattle } from "../story-system/OpeningGodBattle";
 import { restore as restoreWeaponProgress, serialize as serializeWeaponProgress } from "../weapon-system/inventory/progress";
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 
 const paint = () =>
   new Promise<void>((done) =>
     requestAnimationFrame(() => requestAnimationFrame(() => done())),
   );
-<<<<<<< HEAD
-=======
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 export class Game {
   root = document.querySelector<HTMLElement>("#ui")!;
   canvas = document.querySelector("canvas")!;
   renderer!: Renderer;
   input!: InputManager;
-<<<<<<< HEAD
-  scenes = new SceneManager();
-  state = new GameStateManager();
-  audio = new AudioManager();
-=======
   state = new GameStateManager();
   audio = new AudioManager();
   scenes = new SceneManager(this.state.clock.bus, this.audio);
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   assets = new AssetManager();
   saves = new SaveStore();
   settings = { ...defaults };
   speed = 1;
-<<<<<<< HEAD
-  private events = new AbortController();
-  private intro?: CinematicDirector;
-  private timer?: HTMLElement;
-  private shadowElapsed = 0;
-  private loop = new GameLoop(
-    () => {
-      if (this.input.active && !document.hidden)
-        this.scenes.current?.player?.fixed(this.input);
-=======
   hud?: UnifiedHUD;
   cycleManager = new CycleManager(this.state.clock);
   resetCoordinator = new ResetCoordinator(this.cycleManager);
@@ -80,15 +54,11 @@ export class Game {
       if (this.input.active && !document.hidden && !this.hud?.anyOverlayOpen) {
         this.scenes.current?.fixed(this.input);
       }
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
     },
     (dt, alpha) => this.frame(dt, alpha),
     (e) => this.fail(e),
   );
-<<<<<<< HEAD
-=======
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   async boot() {
     try {
       this.state.set("LOADING");
@@ -157,18 +127,11 @@ export class Game {
         opts,
       );
       progress(12);
-<<<<<<< HEAD
-      void this.saves
-        .hasSave()
-        .then((found) => {
-          if (found) notice("Save detected. Story playback is planned.");
-=======
       await this.saves
         .loadSlot("autosave")
         .then((found) => {
           this.availableSave = found;
           if (found) notice("Save detected. Continue available.");
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
         })
         .catch((e) => {
           console.warn(e);
@@ -194,18 +157,12 @@ export class Game {
       this.fail(e);
     }
   }
-<<<<<<< HEAD
-  private async switchScene(world: boolean, first = false) {
-    try {
-      this.loop.stop();
-=======
 
   private async switchScene(world: boolean, first = false, resumeSave: SaveV3 | null = null) {
     try {
       this.loop.stop();
       this.hud?.dispose();
       this.hud = undefined;
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       this.show("LOADING");
       progress(first ? 60 : 0);
       await paint();
@@ -222,9 +179,6 @@ export class Game {
               return undefined;
             })
         : undefined;
-<<<<<<< HEAD
-      this.scenes.enter(world, asset);
-=======
 
       const weaponProgress = resumeSave?.weaponProgressJson
         ? restoreWeaponProgress(resumeSave.weaponProgressJson)
@@ -259,19 +213,12 @@ export class Game {
           onOpenElyon: (unlocked) => this.hud?.openElyon(unlocked),
         },
       );
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       this.configure();
       progress(85);
       this.frame(0);
       await paint();
       if (this.state.state === "ERROR") return;
       if (world) {
-<<<<<<< HEAD
-        this.state.clock.reset(1);
-        this.speed = 1;
-      }
-      this.show(world ? "CINEMATIC" : "MAIN_MENU");
-=======
         this.cycleManager.events.clear();
         this.wireCycleEvents();
         this.scenes.current?.registerResetSubsystems(this.resetCoordinator);
@@ -292,15 +239,12 @@ export class Game {
         this.speed = 1;
       }
       this.show(world ? (resumeSave ? "DEVELOPMENT_WORLD" : "PROLOGUE") : "MAIN_MENU");
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       progress(100);
       if (!document.hidden) this.loop.start();
     } catch (e) {
       this.fail(e);
     }
   }
-<<<<<<< HEAD
-=======
 
   private wireCycleEvents() {
     this.cycleManager.events.on("ReapingWarning", ({ message }) => {
@@ -383,7 +327,6 @@ export class Game {
     notice("Progress saved.");
   }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   private configure() {
     const s = this.settings;
     document.body.classList.toggle("contrast", s.contrast);
@@ -394,10 +337,7 @@ export class Game {
     this.audio.apply(s);
     this.loop.limit = Number(s.fps) || 0;
   }
-<<<<<<< HEAD
-=======
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   private apply(s: Settings) {
     try {
       if (s.fullscreen !== !!document.fullscreenElement) {
@@ -423,16 +363,6 @@ export class Game {
     this.configure();
     this.back();
   }
-<<<<<<< HEAD
-  private back = () => this.show(this.state.parent);
-  private pause() {
-    if (this.input.active) this.show("PAUSED");
-  }
-  replay() {
-    this.scenes.current?.player?.reset();
-    this.show("CINEMATIC");
-  }
-=======
 
   private back = () => this.show(this.state.parent);
 
@@ -446,17 +376,10 @@ export class Game {
     this.show("CINEMATIC");
   }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   private resume(capture: boolean) {
     this.show("DEVELOPMENT_WORLD");
     if (capture) this.input.capture();
   }
-<<<<<<< HEAD
-  private show(next: State) {
-    this.intro?.dispose();
-    this.intro = undefined;
-    this.timer = undefined;
-=======
 
   private show(next: State) {
     this.intro?.dispose();
@@ -468,7 +391,6 @@ export class Game {
     this.hud?.dispose();
     this.hud = undefined;
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
     const scene = this.scenes.current,
       player = scene?.player;
     if (player) player.motor.paused = next !== "DEVELOPMENT_WORLD";
@@ -486,13 +408,9 @@ export class Game {
     switch (next) {
       case "MAIN_MENU":
         nav(root, false, {
-<<<<<<< HEAD
-          Continue: null,
-=======
           Continue: this.availableSave
             ? () => this.switchScene(true, false, this.availableSave)
             : null,
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
           "New Game": () => this.switchScene(true),
           Settings: settings,
           Controls: () => this.show("CONTROLS"),
@@ -502,12 +420,9 @@ export class Game {
       case "PAUSED":
         nav(root, true, {
           Resume: () => this.resume(true),
-<<<<<<< HEAD
-=======
           "Save Progress": () => {
             void this.saveCurrentSession().catch(console.warn);
           },
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
           Controls: () => this.show("CONTROLS"),
           Settings: settings,
           "Main Menu": () => this.switchScene(false),
@@ -522,8 +437,6 @@ export class Game {
       case "CREDITS":
         info(root, "Credits", credits, this.back);
         break;
-<<<<<<< HEAD
-=======
       case "PROLOGUE":
         this.prologue = new OpeningPrologue(root, this.settings.reduced, () => {
           this.show("GOD_BATTLE");
@@ -535,7 +448,6 @@ export class Game {
           this.show("CINEMATIC");
         });
         break;
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       case "CINEMATIC":
         this.intro = new CinematicDirector(
           player!,
@@ -550,12 +462,8 @@ export class Game {
           "Restart cycle": () => {
             this.state.clock.reset();
             this.speed = 1;
-<<<<<<< HEAD
-            player!.reset();
-=======
             scene?.restoreWorld();
             player!.reset(0, 88, (u, v) => scene?.heightMap?.sampleHeight(u, v) ?? 0);
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
             this.resume(true);
           },
           "Main Menu": () => this.switchScene(false),
@@ -563,20 +471,6 @@ export class Game {
         root.querySelector("h2")!.textContent = "The Reaping";
         break;
       case "DEVELOPMENT_WORLD":
-<<<<<<< HEAD
-        root.innerHTML =
-          '<div class="hud adventurer"><div class="life"><i></i></div><div class="clock"><img src="./favicon.svg" alt=""><span id="cycle"></span></div><aside>WASD &nbsp; Move　·　Shift &nbsp; Walk　·　Click &nbsp; Look　·　Esc &nbsp; Pause</aside></div>';
-        root.querySelector<HTMLElement>(".life i")!.style.width =
-          (100 * player!.health) / player!.maxHealth + "%";
-        this.timer = root.querySelector<HTMLElement>("#cycle")!;
-        this.timer.textContent = this.state.clock.display;
-        break;
-    }
-  }
-  private key(e: KeyboardEvent) {
-    if (import.meta.env.DEV) debugKey(this, e);
-    if (e.code === "Escape") {
-=======
         this.reapingCinema?.dispose();
         this.reapingCinema = new ReapingCinematics(root);
         this.hud = new UnifiedHUD(
@@ -653,7 +547,6 @@ export class Game {
         this.hud.closeAllPhase8Overlays();
         return;
       }
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       if (this.intro) {
         this.resume(false);
         return;
@@ -677,14 +570,6 @@ export class Game {
       ].focus();
     }
   }
-<<<<<<< HEAD
-  private frame(dt: number, alpha = 1) {
-    const scene = this.scenes.current!;
-    const active = this.input.active;
-    if (this.intro?.update(dt)) this.resume(false);
-    if (active) scene.player?.update(dt, alpha, this.input, this.settings);
-    if (import.meta.env.DEV) scene.physics?.refresh();
-=======
 
   private frame(dt: number, alpha = 1) {
     if (this.state.state === "PROLOGUE" && this.prologue) {
@@ -757,14 +642,10 @@ export class Game {
       }
     }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
     scene.update(
       scene.world && !active && !this.intro ? 0 : dt,
       this.input,
       this.settings,
-<<<<<<< HEAD
-    );
-=======
       alpha,
       this.state.clock.remaining,
     );
@@ -776,40 +657,22 @@ export class Game {
       this.hud.update(0, this.state.clock.display);
     }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
     if (
       scene.world &&
       this.renderer.gl.shadowMap.enabled &&
       (active || this.intro)
     ) {
       this.shadowElapsed += dt;
-<<<<<<< HEAD
-      if (scene.player!.motor.speed > 0.1 || this.shadowElapsed >= 1 / 12) {
-=======
       if ((scene.player?.motor.speed ?? 0) > 0.1 ? this.shadowElapsed >= 0.12 : this.shadowElapsed >= 0.4) {
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
         this.renderer.gl.shadowMap.needsUpdate = true;
         this.shadowElapsed = 0;
       }
     }
     this.input.flush();
-<<<<<<< HEAD
-    if (active) {
-      const c = this.state.clock;
-      c.tick(dt * (import.meta.env.DEV ? this.speed : 1));
-      if (this.timer && this.timer.textContent !== c.display)
-        this.timer.textContent = c.display;
-      if (!c.remaining) this.show("EXPIRED");
-    }
-    this.renderer.render(scene.scene, scene.camera);
-    if (import.meta.env.DEV) updateDebug(this);
-  }
-=======
     this.renderer.render(scene.scene, scene.camera);
     if (import.meta.env.DEV) updateDebug(this);
   }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   private fail(e: unknown) {
     console.error(e);
     this.loop.stop();
@@ -826,11 +689,6 @@ export class Game {
       e instanceof Error ? e.message : "Scene initialization failed.";
     this.root.querySelector("button")!.textContent = "Retry";
   }
-<<<<<<< HEAD
-  dispose() {
-    this.loop.stop();
-    this.intro?.dispose();
-=======
 
   dispose() {
     this.loop.stop();
@@ -839,7 +697,6 @@ export class Game {
     this.godBattle?.dispose();
     this.reapingCinema?.dispose();
     this.hud?.dispose();
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
     this.events.abort();
     this.input.dispose();
     this.scenes.exit();

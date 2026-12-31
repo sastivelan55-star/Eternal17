@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 import type { CycleStateId } from "../cycle-system/CycleConfig";
 import type { CycleSummary } from "../cycle-system/CycleHistory";
 import type { PlayerTendencySnapshot } from "../enemy-system/types";
@@ -7,7 +5,6 @@ import type { EchoRecord } from "../memory-system/EchoPlayback";
 import type { MemorySnapshot } from "../memory-system/MemoryManager";
 import type { StoryProgressionState } from "../story-system/StoryTypes";
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 export interface SaveV1 {
   version: 1;
   id: string;
@@ -28,8 +25,6 @@ export interface SaveV1 {
   playtime: number;
   lastSaved: number;
 }
-<<<<<<< HEAD
-=======
 
 export interface SaveV2 extends Omit<SaveV1, "version"> {
   version: 2;
@@ -50,7 +45,6 @@ export interface SaveV3 extends Omit<SaveV2, "version"> {
   storyState?: StoryProgressionState;
 }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 export function validate(data: unknown): data is SaveV1 {
   if (!data || typeof data !== "object") return false;
   const s = data as SaveV1;
@@ -82,19 +76,6 @@ export function validate(data: unknown): data is SaveV1 {
     Object.values(s.decisions).every((x) => typeof x === "string")
   );
 }
-<<<<<<< HEAD
-// Reject unknown versions until an explicit migration exists.
-export function migrate(data: unknown) {
-  return validate(data) ? data : null;
-}
-export class SaveStore {
-  private db?: IDBDatabase;
-  async hasSave() {
-    return new Promise<boolean>((resolve, reject) => {
-      const req = indexedDB.open("eternal17", 1);
-      req.onupgradeneeded = () =>
-        req.result.createObjectStore("slots", { keyPath: "id" });
-=======
 
 export function validateV2(data: unknown): data is SaveV2 {
   if (!data || typeof data !== "object") return false;
@@ -158,34 +139,11 @@ export class SaveStore {
           req.result.createObjectStore("slots", { keyPath: "id" });
         }
       };
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(Error("Save storage busy"));
       req.onsuccess = () => {
         const db = (this.db = req.result);
         db.onversionchange = () => db.close();
-<<<<<<< HEAD
-        try {
-          const cursor = db
-            .transaction("slots")
-            .objectStore("slots")
-            .openCursor();
-          cursor.onerror = () => reject(cursor.error);
-          cursor.onsuccess = () => {
-            const c = cursor.result;
-            if (!c) resolve(false);
-            else if (migrate(c.value)) resolve(true);
-            else c.continue();
-          };
-        } catch (e) {
-          reject(e);
-        }
-      };
-    });
-  }
-  dispose() {
-    this.db?.close();
-=======
         resolve(db);
       };
     });
@@ -243,6 +201,5 @@ export class SaveStore {
   dispose() {
     this.db?.close();
     this.db = undefined;
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   }
 }

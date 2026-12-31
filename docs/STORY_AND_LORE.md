@@ -1,10 +1,5 @@
-<<<<<<< HEAD
 # Story and lore
 
-=======
-# Story and lore
-
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 Long ago, three powerful gods ruled three separate worlds.
 
 ## GOD 01 — AUREON

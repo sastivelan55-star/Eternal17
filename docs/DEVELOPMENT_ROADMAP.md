@@ -1,10 +1,5 @@
-<<<<<<< HEAD
 # Development roadmap
 
-=======
-# Development roadmap
-
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
 ## Phase 0
 Game foundation, visual identity, main menu, renderer,
 physics foundation and initial environment.

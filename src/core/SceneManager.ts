@@ -1,20 +1,4 @@
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-<<<<<<< HEAD
-import { SanctuaryScene } from "../scenes/SanctuaryScene";
-export class SceneManager {
-  current?: SanctuaryScene;
-  enter(world: boolean, asset?: GLTF) {
-    this.exit();
-    const scene = new SanctuaryScene(world);
-    try {
-      scene.init(asset);
-      this.current = scene;
-    } catch (e) {
-      scene.dispose();
-      throw e;
-    }
-  }
-=======
 import type { AudioManager } from "../engine/AudioManager";
 import { AetheriaWorldScene, type UnifiedSceneCallbacks } from "../integration/AetheriaWorldScene";
 import type { EventBus } from "./EventBus";
@@ -49,7 +33,6 @@ export class SceneManager {
     }
   }
 
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   exit() {
     this.current?.dispose();
     this.current = undefined;

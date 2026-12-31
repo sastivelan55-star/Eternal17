@@ -6,11 +6,8 @@ export type State =
   | "SETTINGS"
   | "CONTROLS"
   | "CREDITS"
-<<<<<<< HEAD
-=======
   | "PROLOGUE"
   | "GOD_BATTLE"
->>>>>>> 2f2130ac4f7fa4de1d4bdd1cb795b1d16d24e95f
   | "DEVELOPMENT_WORLD"
   | "CINEMATIC"
   | "EXPIRED"
