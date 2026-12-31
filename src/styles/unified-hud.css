@@ -384,3 +384,240 @@
   font-size: 10px;
   cursor: pointer;
 }
+
+/* Phase 7 — 17-Segment Circle, Objective, Memory Journal & Rebirth Cinematics */
+.p7-clock-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p7-circle17 {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: #c9a56a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transition: stroke 350ms ease;
+}
+
+.p7-circle17[data-phase="amber"] { stroke: #d89b48; }
+.p7-circle17[data-phase="cyan"] { stroke: #5dc4df; }
+.p7-circle17[data-phase="crimson"] { stroke: #b83b4a; }
+.p7-circle17[data-phase="red"] { stroke: #e13b47; }
+.p7-circle17[data-phase="warning"] { stroke: #ff545d; animation: p7pulse 1.1s infinite alternate; }
+.p7-circle17[data-phase="reaping"] { stroke: #ff3c46; }
+
+@keyframes p7pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.p7-circle17 .p7-seg.darkened {
+  stroke: rgba(90, 74, 70, 0.35);
+}
+
+.p7-objective {
+  margin-top: 2px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  color: #ded6c6;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.p7-dev-readout {
+  font-size: 10px;
+  color: #9ecce0;
+  border-bottom: 1px solid rgba(201, 165, 106, 0.3);
+  padding-bottom: 4px;
+}
+
+.p7-journal-card {
+  width: min(740px, 90vw);
+  max-height: 78vh;
+  background: linear-gradient(180deg, rgba(16, 17, 22, 0.96), rgba(10, 11, 15, 0.98));
+  border: 1px solid #c9a56a;
+  padding: 20px 24px;
+  color: #e8e1d2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.p7-journal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(201, 165, 106, 0.4);
+  padding-bottom: 10px;
+}
+
+.p7-journal-head h3 {
+  margin: 0;
+  letter-spacing: 0.14em;
+  color: #e4c68b;
+}
+
+.p7-journal-head small {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  color: #bdb39e;
+}
+
+.p7-journal-close {
+  background: #1b202b;
+  color: #e8e1d2;
+  border: 1px solid #c9a56a;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.p7-journal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.p7-journal-tabs button {
+  background: rgba(25, 28, 36, 0.85);
+  color: #cfc6b4;
+  border: 1px solid rgba(201, 165, 106, 0.35);
+  padding: 5px 10px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.p7-journal-tabs button.active {
+  background: rgba(201, 165, 106, 0.22);
+  color: #f3e2bc;
+  border-color: #c9a56a;
+}
+
+.p7-journal-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.p7-journal-entry {
+  border: 1px solid rgba(201, 165, 106, 0.3);
+  background: rgba(20, 22, 28, 0.72);
+  padding: 12px 14px;
+}
+
+.p7-entry-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: #e4c68b;
+}
+
+.p7-entry-top small {
+  margin-left: auto;
+  color: #9b9282;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+}
+
+.p7-journal-entry p {
+  margin: 6px 0 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.p7-entry-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #68b7d9;
+}
+
+.p7-cycle-log {
+  border-top: 1px solid rgba(201, 165, 106, 0.3);
+  padding-top: 8px;
+  font-size: 12px;
+  color: #cfc6b4;
+}
+
+.p7-cinema-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 48;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12vh;
+}
+
+.p7-cinema-overlay.rebirth {
+  pointer-events: auto;
+  align-items: center;
+  padding-bottom: 0;
+  background: radial-gradient(circle, rgba(16, 12, 18, 0.88), rgba(6, 7, 10, 0.96));
+}
+
+.p7-sub-box {
+  background: rgba(8, 9, 12, 0.82);
+  border-top: 1px solid rgba(201, 165, 106, 0.6);
+  border-bottom: 1px solid rgba(201, 165, 106, 0.6);
+  padding: 10px 28px;
+  text-align: center;
+}
+
+.p7-sub-speaker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #c9a56a;
+  text-transform: uppercase;
+}
+
+.p7-sub-line {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: #efe9dc;
+}
+
+.p7-rebirth-card {
+  text-align: center;
+  max-width: 560px;
+  padding: 30px;
+  border: 1px solid rgba(201, 165, 106, 0.65);
+  background: rgba(12, 13, 18, 0.92);
+}
+
+.p7-rebirth-mark {
+  font-size: 28px;
+  letter-spacing: 0.25em;
+  color: #68b7d9;
+  margin-bottom: 8px;
+}
+
+.p7-rebirth-card h2 {
+  margin: 0 0 10px;
+  letter-spacing: 0.14em;
+  color: #e4c68b;
+}
+
+.p7-rebirth-card p {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: #ded6c6;
+}
+
+.p7-rebirth-skip {
+  margin-top: 14px;
+  background: #1b202b;
+  color: #e8e1d2;
+  border: 1px solid #c9a56a;
+  padding: 7px 16px;
+  cursor: pointer;
+}

@@ -52,6 +52,14 @@ import type { Progress } from "../weapon-system/inventory/progress";
 import type { Ordinary } from "../weapon-system/types/index";
 import { WeaponCombatBridge } from "./WeaponCombatBridge";
 import { ProductionEnemyPorts } from "./WorldAdapters";
+import type { CycleManager } from "../cycle-system/CycleManager";
+import { ReapingEffects } from "../cycle-effects/ReapingEffects";
+import { EchoPlayback } from "../memory-system/EchoPlayback";
+import { MemoryManager, type MemorySnapshot } from "../memory-system/MemoryManager";
+import { MemoryScars } from "../memory-system/MemoryScars";
+import { SimulatedVillageCivilians } from "../reaping/NpcIntegrationAdapter";
+import { ReapingDirector } from "../reaping/ReapingDirector";
+import type { ResetCoordinator } from "../world-reset/ResetCoordinator";
 
 export interface UnifiedSceneCallbacks {
   onHudUpdate?: () => void;
@@ -94,6 +102,15 @@ export class AetheriaWorldScene {
   discovery?: DiscoverySystem;
   worldMap?: WorldMapRenderer;
 
+  // Phase 7 Cycle, Reaping & Memory systems
+  memory?: MemoryManager;
+  memoryScars?: MemoryScars;
+  echoPlayback?: EchoPlayback;
+  reapingEffects?: ReapingEffects;
+  npcAdapter?: SimulatedVillageCivilians;
+  reapingDirector?: ReapingDirector;
+  private cycleManagerRef?: CycleManager;
+
   // Legacy menu scene sun/sky refs (when world === false)
   private menuSun?: T.DirectionalLight;
   private menuDetails: T.InstancedMesh[] = [];
@@ -123,6 +140,10 @@ export class AetheriaWorldScene {
       discoveredLocations?: readonly LocationId[];
       reflectionTendencies?: PlayerTendencySnapshot | null;
       waypoints?: readonly { id: string; label: string; position: { x: number; z: number } }[];
+      cycleManager?: CycleManager;
+      memoriesSnapshot?: MemorySnapshot;
+      discoveredScars?: readonly string[];
+      echoRecords?: readonly import("../memory-system/EchoPlayback").EchoRecord[];
     } = {},
   ): void {
     if (!this.world) {
@@ -256,6 +277,43 @@ export class AetheriaWorldScene {
 
     // Seed initial nearby forest predator so exploration near Whispering Forest finds active wildlife/monsters
     this.activateNearbyEncounters(true);
+
+    // Phase 7 Memory, Scars, Echo Playback & Reaping systems
+    this.cycleManagerRef = options.cycleManager;
+    this.memory = new MemoryManager(options.cycleManager?.events);
+    if (options.memoriesSnapshot) {
+      this.memory.restore(options.memoriesSnapshot);
+    }
+    this.memoryScars = new MemoryScars(this.scene, this.heightMap);
+    if (options.discoveredScars) {
+      this.memoryScars.restoreDiscovered(options.discoveredScars);
+    }
+    this.echoPlayback = new EchoPlayback(this.scene);
+    if (options.echoRecords) {
+      this.echoPlayback.restoreRecords(options.echoRecords);
+    } else {
+      this.echoPlayback.recordEvent({
+        id: "echo_dawnfall_flight",
+        cycle: 1,
+        label: "Echo: A villager fled toward the shrine as crimson beams tore the sky.",
+        position: { x: -4, y: 4.0, z: 74 },
+        yaw: 0.4,
+        kind: "villager_flee",
+      });
+    }
+    this.npcAdapter = new SimulatedVillageCivilians();
+    if (options.cycleManager) {
+      this.reapingDirector = new ReapingDirector(
+        options.cycleManager,
+        this.npcAdapter,
+        this.memory,
+        this.heightMap,
+      );
+      this.reapingEffects = new ReapingEffects(
+        this.scene,
+        this.reapingDirector.extraction.nodes,
+      );
+    }
   }
 
   private initMenuSanctuary(): void {
@@ -364,17 +422,27 @@ export class AetheriaWorldScene {
     }
 
     if (input.pressed.has("KeyE")) {
-      const res = this.interactions?.interactNearest(pos);
-      if (res) {
-        if (res.anchor.id === "forest_twin_fangs_shrine") {
-          this.combat?.unlockForCondition("whispering_forest");
-        } else if (res.anchor.id === "mountain_ancient_forge") {
-          this.combat?.unlockForCondition("shattered_mountains");
-        } else if (res.anchor.id === "temple_floodgate_tablet") {
-          this.combat?.unlockForCondition("celestial_temple");
+      const scar = this.memoryScars?.inspectNearest(pos);
+      if (scar) {
+        this.memory?.unlock(scar.memoryId, this.cycleManagerRef?.cycle ?? 1);
+        this.callbacks.onDiscovery?.(scar.label, "Memory Scar Preserved");
+      } else {
+        const res = this.interactions?.interactNearest(pos);
+        if (res) {
+          if (res.anchor.id === "forest_twin_fangs_shrine") {
+            this.combat?.unlockForCondition("whispering_forest");
+          } else if (res.anchor.id === "mountain_ancient_forge") {
+            this.combat?.unlockForCondition("shattered_mountains");
+          } else if (res.anchor.id === "temple_floodgate_tablet") {
+            this.combat?.unlockForCondition("celestial_temple");
+          }
+          this.callbacks.onDiscovery?.(res.anchor.label, res.message);
         }
-        this.callbacks.onDiscovery?.(res.anchor.label, res.message);
       }
+    }
+
+    if (input.pressed.has("KeyG")) {
+      this.triggerEchoMemory();
     }
 
     if (input.pressed.has("KeyL")) {
@@ -466,16 +534,81 @@ export class AetheriaWorldScene {
     this.worldEvents?.emit("WeatherChanged", { weather: profile });
   }
 
+  triggerEchoMemory(): boolean {
+    if (!this.player || !this.echoPlayback || !this.memory) return false;
+    const res = this.echoPlayback.activate(
+      this.player.motor.position,
+      this.memory.echoUnlocked,
+    );
+    if (res.activated && res.nearbyClue) {
+      this.callbacks.onDiscovery?.("ECHO MEMORY", res.nearbyClue);
+      return true;
+    }
+    if (!this.memory.echoUnlocked) {
+      this.callbacks.onDiscovery?.("ECHO MEMORY LOCKED", "Survive The Reaping to awaken your memory.");
+    }
+    return false;
+  }
+
+  registerResetSubsystems(coordinator: ResetCoordinator): void {
+    coordinator.register({
+      id: "enemies_and_combat",
+      clearTransientState: () => {
+        this.enemies?.resetAll();
+        this.spawnedAnchors.clear();
+        this.syncEnemyRigs();
+        this.lockedEnemyId = null;
+        if (this.player) this.player.view.lockTarget = null;
+      },
+      restoreBaseline: () => {
+        this.activateNearbyEncounters(true);
+      },
+      validateReset: () => Boolean(this.enemies && this.enemyRigs.size === this.enemies.entities.length),
+    });
+
+    coordinator.register({
+      id: "world_environment_and_reaping",
+      clearTransientState: () => {
+        this.devCorruptionOverride = null;
+        this.reapingDirector?.restore(this.destructibles);
+      },
+      restoreBaseline: () => {
+        this.destructibles?.restoreAll();
+        this.interactions?.resetTemporaryStates();
+        this.corruption?.evaluate(1020);
+        const variation = this.cycleManagerRef?.getVariation();
+        if (variation) this.setWeather(variation.initialWeather);
+      },
+      validateReset: () => Boolean(this.corruption && this.destructibles),
+    });
+
+    coordinator.register({
+      id: "jack_restoration",
+      restoreBaseline: () => {
+        if (!this.player) return;
+        this.player.reset(0, 88, (u, v) => this.heightMap?.sampleHeight(u, v) ?? 4.0);
+        this.player.health = this.player.maxHealth;
+        this.player.motor.stamina.current = this.player.motor.stamina.max;
+      },
+      validateReset: () => {
+        if (!this.player) return false;
+        return this.player.health > 0 && Number.isFinite(this.player.motor.position.y);
+      },
+    });
+  }
+
   restoreWorld(): void {
     this.devCorruptionOverride = null;
+    this.reapingDirector?.restore(this.destructibles);
     this.destructibles?.restoreAll();
     this.interactions?.resetTemporaryStates();
     this.enemies?.resetAll();
     this.spawnedAnchors.clear();
+    this.syncEnemyRigs();
     this.lockedEnemyId = null;
     if (this.player) this.player.view.lockTarget = null;
     this.activateNearbyEncounters(true);
-    this.worldEvents?.emit("WorldRestored", { cycle: 1 });
+    this.worldEvents?.emit("WorldRestored", { cycle: this.cycleManagerRef?.cycle ?? 1 });
   }
 
   update(
@@ -614,6 +747,23 @@ export class AetheriaWorldScene {
     this.destructibles?.update(dt);
     this.interactions?.update(dt);
     this.discovery?.update(dt, pos);
+    this.memoryScars?.update(dt);
+    this.echoPlayback?.update(dt);
+
+    const cycleState = this.cycleManagerRef?.state ?? "PEACEFUL";
+    this.reapingEffects?.update(dt, pos, {
+      showShadowPresence: effectiveTime <= 180 && effectiveTime > 30,
+      showMalithArrival:
+        effectiveTime <= 30 ||
+        cycleState === "DIVINE_ARRIVAL" ||
+        cycleState === "RESOURCE_EXTRACTION" ||
+        cycleState === "MONSTER_INVASION" ||
+        cycleState === "WORLD_COLLAPSE",
+      showExtraction:
+        cycleState === "RESOURCE_EXTRACTION" || cycleState === "MONSTER_INVASION",
+      showRebirthMotes: cycleState === "REBIRTH" || cycleState === "RESTORING",
+      reducedMotion: s.reduced || s.flashes,
+    });
 
     // Update enemy rigs & VFX
     if (this.enemies && this.enemyAnimator) {
@@ -647,6 +797,9 @@ export class AetheriaWorldScene {
     this.ambient?.dispose();
     this.wildlife?.dispose();
     this.destructibles?.dispose();
+    this.memoryScars?.dispose();
+    this.echoPlayback?.dispose();
+    this.reapingEffects?.dispose();
     this.worldEvents?.clear();
     this.menuSun?.shadow.dispose();
     this.player?.dispose();

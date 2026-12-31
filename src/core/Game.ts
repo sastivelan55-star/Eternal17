@@ -7,13 +7,16 @@ import { PhysicsWorld } from "../engine/PhysicsWorld";
 import { InputManager } from "../engine/InputManager";
 import { AudioManager } from "../engine/AudioManager";
 import { AssetManager } from "../engine/AssetManager";
-import { SaveStore, type SaveV2 } from "../save/SaveStore";
+import { SaveStore, type SaveV3 } from "../save/SaveStore";
 import { parse, defaults, storageKey, type Settings } from "../config/Settings";
 import { settingsMenu } from "../ui/SettingsMenu";
 import { controls, credits, info, nav } from "../ui/Menu";
 import { progress, notice } from "../ui/LoadingScreen";
 import { debugKey, updateDebug } from "../ui/DebugOverlay";
 import { UnifiedHUD } from "../integration/UnifiedHUD";
+import { CycleManager } from "../cycle-system/CycleManager";
+import { ReapingCinematics } from "../cycle-cinematics/ReapingCinematics";
+import { ResetCoordinator } from "../world-reset/ResetCoordinator";
 import { restore as restoreWeaponProgress, serialize as serializeWeaponProgress } from "../weapon-system/inventory/progress";
 
 const paint = () =>
@@ -34,7 +37,10 @@ export class Game {
   settings = { ...defaults };
   speed = 1;
   hud?: UnifiedHUD;
-  private availableSave: SaveV2 | null = null;
+  cycleManager = new CycleManager(this.state.clock);
+  resetCoordinator = new ResetCoordinator(this.cycleManager);
+  private reapingCinema?: ReapingCinematics;
+  private availableSave: SaveV3 | null = null;
   private playtime = 0;
   private events = new AbortController();
   private intro?: CinematicDirector;
@@ -148,7 +154,7 @@ export class Game {
     }
   }
 
-  private async switchScene(world: boolean, first = false, resumeSave: SaveV2 | null = null) {
+  private async switchScene(world: boolean, first = false, resumeSave: SaveV3 | null = null) {
     try {
       this.loop.stop();
       this.hud?.dispose();
@@ -184,8 +190,12 @@ export class Game {
               discoveredLocations: resumeSave.locations as never,
               reflectionTendencies: resumeSave.reflectionTendencies ?? null,
               waypoints: resumeSave.waypoints ?? [],
+              cycleManager: this.cycleManager,
+              memoriesSnapshot: resumeSave.memoriesSnapshot,
+              discoveredScars: resumeSave.discoveredScars,
+              echoRecords: resumeSave.echoRecords,
             }
-          : undefined,
+          : { cycleManager: this.cycleManager },
         {
           onDiscovery: (name, sub) => this.hud?.showDiscovery(name, sub),
           onBossBanner: (title, sub) => this.hud?.showBossBanner(title, sub),
@@ -198,10 +208,16 @@ export class Game {
       await paint();
       if (this.state.state === "ERROR") return;
       if (world) {
+        this.cycleManager.events.clear();
+        this.wireCycleEvents();
+        this.scenes.current?.registerResetSubsystems(this.resetCoordinator);
         this.state.clock.reset(resumeSave?.cycle ?? 1);
         if (resumeSave) {
           this.state.clock.remaining = resumeSave.remaining;
           this.playtime = resumeSave.playtime;
+          if (resumeSave.cycleSummaries) {
+            this.cycleManager.history.summaries.push(...resumeSave.cycleSummaries);
+          }
           if (this.scenes.current?.player) {
             this.scenes.current.player.health = resumeSave.health;
             this.scenes.current.player.motor.stamina.current = resumeSave.stamina;
@@ -219,13 +235,51 @@ export class Game {
     }
   }
 
+  private wireCycleEvents() {
+    this.cycleManager.events.on("ReapingWarning", ({ message }) => {
+      this.hud?.showDiscovery("THE REAPING APPROACHES", message);
+    });
+    this.cycleManager.events.on("DivinePresenceDetected", () => {
+      this.hud?.showDiscovery(
+        "A SHADOW BEYOND THE CLOUDS",
+        "A vast presence gathers above Aetheria.",
+      );
+    });
+    this.cycleManager.events.on("ReapingStarted", () => {
+      const s = this.scenes.current;
+      if (!s?.player) return;
+      this.reapingCinema?.showSubtitle(
+        "Malith",
+        "Once more, your world shall sustain mine.",
+        4.2,
+      );
+      this.hud?.showBossBanner("THE REAPING", "Resource Extraction & Invasion");
+      s.reapingDirector?.beginReaping(
+        s.enemies,
+        s.player.motor.position,
+        s.destructibles,
+      );
+    });
+  }
+
+  private completeCycleReset() {
+    this.resetCoordinator.executeReset(() => {
+      void this.saveCurrentSession().catch(console.warn);
+    });
+    this.speed = 1;
+    this.hud?.showDiscovery(
+      `17:00 · CYCLE ${String(this.cycleManager.cycle).padStart(2, "0")}`,
+      "The world forgets. You remember.",
+    );
+  }
+
   private async saveCurrentSession() {
     const s = this.scenes.current;
     if (!s?.world || !s.player) return;
     const pos = s.player.motor.position;
     const refl = s.enemies?.entities.find((e) => e.def.id === "forgotten_reflection");
-    const save: SaveV2 = {
-      version: 2,
+    const save: SaveV3 = {
+      version: 3,
       id: "autosave",
       playerName: "Jack",
       chapter: "Aetheria",
@@ -239,7 +293,7 @@ export class Game {
       abilities: s.combat ? [...s.combat.armoury.progress.abilities] : ["echo_blade"],
       seals: [],
       locations: s.discovery ? [...s.discovery.discovered] : [],
-      memories: [],
+      memories: s.memory ? s.memory.getAll().map((m) => m.id) : [],
       decisions: {},
       playtime: this.playtime,
       lastSaved: Date.now(),
@@ -248,6 +302,11 @@ export class Game {
         : undefined,
       waypoints: s.worldMap ? [...s.worldMap.model.waypoints] : [],
       reflectionTendencies: refl?.adaptation?.getTendencySnapshot(Date.now()) ?? null,
+      cycleState: this.cycleManager.state,
+      memoriesSnapshot: s.memory?.serialize(),
+      discoveredScars: s.memoryScars?.serializeDiscovered() ?? [],
+      cycleSummaries: [...this.cycleManager.history.summaries],
+      echoRecords: s.echoPlayback ? [...s.echoPlayback.getRecords()] : [],
     };
     await this.saves.saveSlot(save);
     this.availableSave = save;
@@ -383,6 +442,8 @@ export class Game {
         root.querySelector("h2")!.textContent = "The Reaping";
         break;
       case "DEVELOPMENT_WORLD":
+        this.reapingCinema?.dispose();
+        this.reapingCinema = new ReapingCinematics(root);
         this.hud = new UnifiedHUD(
           root,
           scene!,
@@ -392,6 +453,25 @@ export class Game {
             }
           },
           import.meta.env.DEV,
+          {
+            getCycleInfo: () => ({
+              cycle: this.cycleManager.cycle,
+              remaining: this.cycleManager.remaining,
+              state: this.cycleManager.state,
+              objective: this.cycleManager.objective,
+              speed: this.speed,
+              resetDurationMs: this.resetCoordinator.lastReport?.durationMs ?? null,
+            }),
+            getSummaries: () => this.cycleManager.history.summaries,
+            jumpToRemaining: (sec) => this.cycleManager.jumpToRemaining(sec),
+            triggerReaping: () => this.cycleManager.jumpToRemaining(0),
+            triggerCollapse: () =>
+              scene?.reapingDirector?.triggerCollapse(scene.destructibles),
+            triggerNextCycle: () => this.completeCycleReset(),
+            setSpeed: (sp) => {
+              this.speed = sp;
+            },
+          },
         );
         this.hud.update(0, this.state.clock.display);
         break;
@@ -413,11 +493,20 @@ export class Game {
       this.hud?.toggleMap();
       return;
     }
+    if (e.code === "KeyJ" && this.state.state === "DEVELOPMENT_WORLD") {
+      this.hud?.toggleJournal();
+      return;
+    }
     if (e.code === "Escape") {
+      if (this.reapingCinema?.rebirthActive && this.cycleManager.cycle >= 2) {
+        this.reapingCinema.skip();
+        return;
+      }
       if (this.hud?.anyOverlayOpen) {
         this.hud.toggleWheel(false);
         this.hud.toggleEquip(false);
         this.hud.toggleMap(false);
+        this.hud.toggleJournal(false);
         return;
       }
       if (this.intro) {
@@ -450,10 +539,52 @@ export class Game {
     if (this.intro?.update(dt)) this.resume(false);
 
     if (active) {
-      const c = this.state.clock;
-      c.tick(dt * (import.meta.env.DEV ? this.speed : 1));
-      this.playtime += dt;
-      if (!c.remaining) this.show("EXPIRED");
+      if (this.reapingCinema?.rebirthActive) {
+        this.reapingCinema.update(dt, this.cycleManager.cycle, this.cycleManager.cycle >= 2);
+      } else {
+        this.cycleManager.tick(dt, import.meta.env.DEV ? this.speed : 1);
+        this.playtime += dt;
+
+        if (scene.world && scene.player) {
+          scene.reapingDirector?.update(
+            dt,
+            scene.enemies,
+            scene.player.motor.position,
+            scene.destructibles,
+            () => {
+              this.reapingCinema?.startRebirth(
+                this.cycleManager.cycle,
+                this.cycleManager.cycle >= 2,
+                () => this.completeCycleReset(),
+              );
+            },
+            this.resetCoordinator,
+          );
+
+          // Jack's immortality & incapacitation handling
+          if (scene.player.health <= 0) {
+            const st = this.cycleManager.state;
+            if (
+              st === "RESOURCE_EXTRACTION" ||
+              st === "MONSTER_INVASION" ||
+              st === "DIVINE_ARRIVAL" ||
+              st === "IMMINENT_REAPING"
+            ) {
+              scene.reapingDirector?.triggerCollapse(scene.destructibles);
+            } else {
+              // Checkpoint recovery outside The Reaping (preserves time & discoveries)
+              scene.player.reset(
+                0,
+                88,
+                (u, v) => scene.heightMap?.sampleHeight(u, v) ?? 4.0,
+              );
+              scene.player.health = scene.player.maxHealth;
+              scene.player.motor.stamina.current = scene.player.motor.stamina.max;
+              this.hud?.showDiscovery("DIVINE RESURGENCE", "Returned to Dawnfall Village.");
+            }
+          }
+        }
+      }
     }
 
     scene.update(
@@ -507,6 +638,7 @@ export class Game {
   dispose() {
     this.loop.stop();
     this.intro?.dispose();
+    this.reapingCinema?.dispose();
     this.hud?.dispose();
     this.events.abort();
     this.input.dispose();

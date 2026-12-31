@@ -250,7 +250,7 @@ describe("Phase 6 Open-World & Phase 6.1 Full Gameplay Integration", () => {
       lastSaved: 1700000,
     };
     const migrated = migrate(v1);
-    expect(migrated?.version).toBe(2);
+    expect(migrated?.version).toBe(3);
     expect(migrated?.cycle).toBe(2);
     expect(migrated?.locations).toContain("dawnfall_village");
   });

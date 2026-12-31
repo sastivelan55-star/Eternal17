@@ -1,5 +1,8 @@
 import { EnemyHUD } from "../enemy-system/ui/EnemyHUD";
 import "../enemy-system/ui/enemy-hud.css";
+import type { CycleStateId } from "../cycle-system/CycleConfig";
+import type { CycleSummary } from "../cycle-system/CycleHistory";
+import { MemoryJournal } from "../memory-system/MemoryJournal";
 import { AETHERIA_LOCATIONS } from "../open-world/core/WorldRegistry";
 import type { LocationId, WeatherProfileId } from "../open-world/types";
 import { weapon } from "../weapon-system/config/registry";
@@ -7,6 +10,23 @@ import { details } from "../weapon-system/ui/equipment";
 import { direction, icon, numeral } from "../weapon-system/ui/wheel";
 import { slots, type Ordinary } from "../weapon-system/types/index";
 import type { AetheriaWorldScene } from "./AetheriaWorldScene";
+
+export interface HudCycleHooks {
+  getCycleInfo: () => {
+    cycle: number;
+    remaining: number;
+    state: CycleStateId;
+    objective: string;
+    speed: number;
+    resetDurationMs: number | null;
+  };
+  getSummaries: () => readonly CycleSummary[];
+  jumpToRemaining: (sec: number) => void;
+  triggerReaping: () => void;
+  triggerCollapse: () => void;
+  triggerNextCycle: () => void;
+  setSpeed: (speed: number) => void;
+}
 
 export class UnifiedHUD {
   readonly root: HTMLElement;
@@ -22,11 +42,14 @@ export class UnifiedHUD {
   private discoveryTimer = 0;
 
   private enemyHud: EnemyHUD;
+  private journal?: MemoryJournal;
   private wheelModal: HTMLElement;
   private equipModal: HTMLElement;
   private mapModal: HTMLElement;
   private mapCanvas: HTMLCanvasElement;
   private devDrawer?: HTMLElement;
+  private cycleRingEl!: SVGElement;
+  private objectiveEl!: HTMLElement;
   private draggingMap = false;
   private lastMapX = 0;
   private lastMapY = 0;
@@ -41,9 +64,19 @@ export class UnifiedHUD {
     private readonly scene: AetheriaWorldScene,
     private readonly onOverlayChanged: (anyOpen: boolean) => void,
     private readonly isDev: boolean,
+    private readonly cycleHooks?: HudCycleHooks,
   ) {
     this.root = document.createElement("div");
     this.root.className = "hud adventurer u61-hud";
+    const segs = Array.from({ length: 17 }, (_, i) => {
+      const a0 = ((i / 17) * Math.PI * 2) - Math.PI / 2;
+      const a1 = (((i + 0.72) / 17) * Math.PI * 2) - Math.PI / 2;
+      const x1 = (24 + Math.cos(a0) * 20).toFixed(2);
+      const y1 = (24 + Math.sin(a0) * 20).toFixed(2);
+      const x2 = (24 + Math.cos(a1) * 20).toFixed(2);
+      const y2 = (24 + Math.sin(a1) * 20).toFixed(2);
+      return `<path class="p7-seg" data-seg="${i}" d="M ${x1} ${y1} A 20 20 0 0 1 ${x2} ${y2}" />`;
+    }).join("");
     this.root.innerHTML = `
       <div class="u61-top-left">
         <div class="life"><i></i></div>
@@ -51,14 +84,18 @@ export class UnifiedHUD {
         <div class="u61-status"></div>
       </div>
       <div class="u61-top-center">
-        <div class="clock"><img src="./favicon.svg" alt=""><span id="cycle">17:00</span></div>
+        <div class="clock p7-clock-wrap">
+          <svg class="p7-circle17" viewBox="0 0 48 48" aria-hidden="true">${segs}</svg>
+          <span id="cycle">17:00</span>
+        </div>
         <div class="u61-compass"></div>
+        <div class="p7-objective"></div>
       </div>
       <div class="u61-top-right"></div>
       <div class="u61-prompt"></div>
       <div class="u61-discovery"></div>
       <div class="u61-weapon-badge"></div>
-      <aside>WASD Move · F Sprint · Space Jump · C Dodge · Q Parry · LMB/RMB Attack · Z Ability · Tab Wheel · I Gear · M Map · E Interact</aside>
+      <aside>WASD Move · F Sprint · Space Jump · C Dodge · Q Parry · LMB/RMB Attack · Z Ability · Tab Wheel · I Gear · M Map · J Journal · G Echo · E Interact</aside>
     `;
     container.appendChild(this.root);
 
@@ -66,13 +103,23 @@ export class UnifiedHUD {
     this.staminaBar = this.root.querySelector(".u61-stamina i")!;
     this.statusEl = this.root.querySelector(".u61-status")!;
     this.timerEl = this.root.querySelector("#cycle")!;
+    this.cycleRingEl = this.root.querySelector(".p7-circle17")!;
     this.compassEl = this.root.querySelector(".u61-compass")!;
+    this.objectiveEl = this.root.querySelector(".p7-objective")!;
     this.regionEl = this.root.querySelector(".u61-top-right")!;
     this.weaponEl = this.root.querySelector(".u61-weapon-badge")!;
     this.promptEl = this.root.querySelector(".u61-prompt")!;
     this.discoveryEl = this.root.querySelector(".u61-discovery")!;
 
     this.enemyHud = new EnemyHUD(this.root);
+    if (this.scene.memory) {
+      this.journal = new MemoryJournal(
+        this.root,
+        this.scene.memory,
+        () => this.cycleHooks?.getSummaries() ?? [],
+        () => this.onOverlayChanged(this.anyOverlayOpen),
+      );
+    }
 
     // Weapon Wheel Overlay (Tab)
     this.wheelModal = document.createElement("div");
@@ -192,7 +239,8 @@ export class UnifiedHUD {
       (l) => `<option value="${l.id}">${l.name}</option>`,
     ).join("");
     drawer.innerHTML = `
-      <div><strong>PHASE 6.1 DEV TOOLS [F10]</strong></div>
+      <div><strong>PHASE 7 DEV TOOLS [F10]</strong></div>
+      <div class="p7-dev-readout"></div>
       <label>Teleport <select data-dev="tp">${locOptions}</select></label>
       <label>Weather
         <select data-dev="weather">
@@ -207,8 +255,19 @@ export class UnifiedHUD {
       </label>
       <label>Corruption <input data-dev="corr" type="range" min="0" max="100" value="0" /></label>
       <div class="u61-dev-btns">
-        <button data-dev="unlock">Unlock Weapons</button>
-        <button data-dev="restore">Restore World</button>
+        <button data-dev="t12">12:00</button>
+        <button data-dev="t08">08:00</button>
+        <button data-dev="t05">05:00</button>
+        <button data-dev="t02">02:00</button>
+        <button data-dev="t30s">00:30</button>
+        <button data-dev="reap">Reaping</button>
+        <button data-dev="collapse">Collapse</button>
+        <button data-dev="next">Next Cycle</button>
+        <button data-dev="spd1">1x</button>
+        <button data-dev="spd10">10x</button>
+        <button data-dev="spd60">60x</button>
+        <button data-dev="unlock">Weapons</button>
+        <button data-dev="restore">Restore</button>
       </div>
     `;
     this.root.appendChild(drawer);
@@ -225,11 +284,20 @@ export class UnifiedHUD {
     });
     drawer.addEventListener("click", (ev) => {
       const el = ev.target as HTMLElement;
-      if (el.dataset.dev === "unlock") {
-        this.scene.combat?.unlockAllDevWeapons();
-      } else if (el.dataset.dev === "restore") {
-        this.scene.restoreWorld();
-      }
+      const cmd = el.dataset.dev;
+      if (cmd === "unlock") this.scene.combat?.unlockAllDevWeapons();
+      else if (cmd === "restore") this.scene.restoreWorld();
+      else if (cmd === "t12") this.cycleHooks?.jumpToRemaining(720);
+      else if (cmd === "t08") this.cycleHooks?.jumpToRemaining(480);
+      else if (cmd === "t05") this.cycleHooks?.jumpToRemaining(300);
+      else if (cmd === "t02") this.cycleHooks?.jumpToRemaining(120);
+      else if (cmd === "t30s") this.cycleHooks?.jumpToRemaining(30);
+      else if (cmd === "reap") this.cycleHooks?.triggerReaping();
+      else if (cmd === "collapse") this.cycleHooks?.triggerCollapse();
+      else if (cmd === "next") this.cycleHooks?.triggerNextCycle();
+      else if (cmd === "spd1") this.cycleHooks?.setSpeed(1);
+      else if (cmd === "spd10") this.cycleHooks?.setSpeed(10);
+      else if (cmd === "spd60") this.cycleHooks?.setSpeed(60);
     });
   }
 
@@ -238,7 +306,15 @@ export class UnifiedHUD {
   }
 
   get anyOverlayOpen(): boolean {
-    return this.wheelOpen || this.equipOpen || this.mapOpen;
+    return this.wheelOpen || this.equipOpen || this.mapOpen || Boolean(this.journal?.open);
+  }
+
+  toggleJournal(force?: boolean): void {
+    if (!this.journal) return;
+    const next = force ?? !this.journal.open;
+    if (next) this.wheelOpen = this.equipOpen = this.mapOpen = false;
+    this.journal.toggle(next);
+    this.syncOverlays();
   }
 
   toggleWheel(force?: boolean): void {
@@ -331,7 +407,30 @@ export class UnifiedHUD {
   }
 
   update(dt: number, cycleDisplay: string): void {
-    this.timerEl.textContent = cycleDisplay;
+    const info = this.cycleHooks?.getCycleInfo();
+    const rem = info?.remaining ?? 1020;
+    const isReaping = info?.state === "RESOURCE_EXTRACTION" || info?.state === "MONSTER_INVASION" || info?.state === "WORLD_COLLAPSE";
+
+    this.timerEl.textContent = isReaping ? "THE REAPING" : cycleDisplay;
+    this.objectiveEl.textContent = info?.objective ?? "";
+
+    // Update 17-segment circular divine symbol
+    const elapsedMin = Math.floor((1020 - rem) / 60);
+    const segEls = this.cycleRingEl.querySelectorAll(".p7-seg");
+    segEls.forEach((el, idx) => {
+      el.classList.toggle("darkened", idx < elapsedMin);
+    });
+    this.cycleRingEl.dataset.phase =
+      rem <= 0 ? "reaping" : rem <= 30 ? "warning" : rem <= 120 ? "red" : rem <= 300 ? "crimson" : rem <= 480 ? "cyan" : rem <= 720 ? "amber" : "gold";
+
+    if (this.devDrawer && !this.devDrawer.hidden && info) {
+      const read = this.devDrawer.querySelector(".p7-dev-readout");
+      if (read) {
+        read.textContent = `C${info.cycle} · ${info.state} · ${info.speed}x · Mem ${this.scene.memory?.count ?? 0}${
+          info.resetDurationMs !== null ? ` · Reset ${info.resetDurationMs}ms` : ""
+        }`;
+      }
+    }
 
     const p = this.scene.player;
     if (p) {
@@ -350,6 +449,10 @@ export class UnifiedHUD {
     const statusParts: string[] = [];
     if (poison) statusParts.push(`POISON ×${poison.stacks}`);
     if (p?.motor.crouching) statusParts.push("STEALTH");
+    if (this.scene.memory?.echoUnlocked && this.scene.echoPlayback) {
+      const cd = this.scene.echoPlayback.cooldownTimer;
+      statusParts.push(cd > 0 ? `ECHO ${cd.toFixed(0)}s` : "ECHO READY [G]");
+    }
     this.statusEl.textContent = statusParts.join(" · ");
 
     // Region & corruption stage top-right
@@ -400,6 +503,7 @@ export class UnifiedHUD {
 
   dispose(): void {
     this.abort.abort();
+    this.journal?.dispose();
     this.enemyHud.dispose();
     this.root.remove();
   }

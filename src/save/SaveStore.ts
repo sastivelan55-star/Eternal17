@@ -1,4 +1,8 @@
+import type { CycleStateId } from "../cycle-system/CycleConfig";
+import type { CycleSummary } from "../cycle-system/CycleHistory";
 import type { PlayerTendencySnapshot } from "../enemy-system/types";
+import type { EchoRecord } from "../memory-system/EchoPlayback";
+import type { MemorySnapshot } from "../memory-system/MemoryManager";
 
 export interface SaveV1 {
   version: 1;
@@ -26,6 +30,15 @@ export interface SaveV2 extends Omit<SaveV1, "version"> {
   weaponProgressJson?: string;
   waypoints?: { id: string; label: string; position: { x: number; z: number } }[];
   reflectionTendencies?: PlayerTendencySnapshot | null;
+}
+
+export interface SaveV3 extends Omit<SaveV2, "version"> {
+  version: 3;
+  cycleState?: CycleStateId;
+  memoriesSnapshot?: MemorySnapshot;
+  discoveredScars?: string[];
+  cycleSummaries?: CycleSummary[];
+  echoRecords?: EchoRecord[];
 }
 
 export function validate(data: unknown): data is SaveV1 {
@@ -70,15 +83,41 @@ export function validateV2(data: unknown): data is SaveV2 {
   );
 }
 
-// Preserve v1 compatibility & migrate v1 -> v2 explicitly while rejecting unknown versions.
-export function migrate(data: unknown): SaveV2 | null {
-  if (validateV2(data)) return data;
+export function validateV3(data: unknown): data is SaveV3 {
+  if (!data || typeof data !== "object") return false;
+  const s = data as SaveV3;
+  return (
+    s.version === 3 &&
+    Array.isArray(s.waypoints) &&
+    validate({ ...s, version: 1 })
+  );
+}
+
+// Preserve v1 & v2 compatibility and migrate forward explicitly while rejecting unknown versions.
+export function migrate(data: unknown): SaveV3 | null {
+  if (validateV3(data)) return data;
+  if (validateV2(data)) {
+    return {
+      ...data,
+      version: 3,
+      cycleState: "PEACEFUL",
+      memoriesSnapshot: { unlocked: [], echoUnlocked: data.cycle > 1 },
+      discoveredScars: [],
+      cycleSummaries: [],
+      echoRecords: [],
+    };
+  }
   if (validate(data)) {
     return {
       ...data,
-      version: 2,
+      version: 3,
       waypoints: [],
       reflectionTendencies: null,
+      cycleState: "PEACEFUL",
+      memoriesSnapshot: { unlocked: [], echoUnlocked: data.cycle > 1 },
+      discoveredScars: [],
+      cycleSummaries: [],
+      echoRecords: [],
     };
   }
   return null;
@@ -127,9 +166,9 @@ export class SaveStore {
     });
   }
 
-  async loadSlot(id = "autosave"): Promise<SaveV2 | null> {
+  async loadSlot(id = "autosave"): Promise<SaveV3 | null> {
     const db = await this.openDb();
-    return new Promise<SaveV2 | null>((resolve, reject) => {
+    return new Promise<SaveV3 | null>((resolve, reject) => {
       try {
         const req = db.transaction("slots").objectStore("slots").get(id);
         req.onerror = () => reject(req.error);
@@ -140,8 +179,8 @@ export class SaveStore {
     });
   }
 
-  async saveSlot(save: SaveV2): Promise<void> {
-    if (!validateV2(save)) throw Error("Invalid SaveV2 payload");
+  async saveSlot(save: SaveV2 | SaveV3): Promise<void> {
+    if (!validateV2(save) && !validateV3(save)) throw Error("Invalid Save payload");
     const db = await this.openDb();
     return new Promise<void>((resolve, reject) => {
       try {

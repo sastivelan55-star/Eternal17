@@ -2,7 +2,7 @@
   "browser": "159.0.8154.113",
   "channel": "chrome",
   "perf": {
-    "fps": 60.1,
-    "msPerFrame": 16.64
+    "fps": 60.2,
+    "msPerFrame": 16.61
   }
 }
