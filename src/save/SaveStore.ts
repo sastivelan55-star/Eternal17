@@ -39,6 +39,8 @@ export interface SaveV3 extends Omit<SaveV2, "version"> {
   discoveredScars?: string[];
   cycleSummaries?: CycleSummary[];
   echoRecords?: EchoRecord[];
+  lyraTrust?: number;
+  braceletKept?: boolean;
 }
 
 export function validate(data: unknown): data is SaveV1 {

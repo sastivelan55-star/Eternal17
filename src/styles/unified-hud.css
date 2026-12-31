@@ -621,3 +621,113 @@
   padding: 7px 16px;
   cursor: pointer;
 }
+
+/* Phase 8 — Dialogue & Divine Puzzles */
+.p8-dialogue-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 10vh;
+  pointer-events: auto;
+  background: linear-gradient(180deg, transparent 45%, rgba(6, 7, 10, 0.72));
+}
+
+.p8-dialogue-overlay[hidden],
+.p8-puzzle-overlay[hidden] {
+  display: none;
+}
+
+.p8-dlg-card,
+.p8-puz-card {
+  width: min(640px, 90vw);
+  background: rgba(12, 14, 19, 0.94);
+  border: 1px solid #c9a56a;
+  padding: 18px 22px;
+  color: #e8e1d2;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7);
+}
+
+.p8-dlg-head,
+.p8-puz-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(201, 165, 106, 0.35);
+  padding-bottom: 8px;
+}
+
+.p8-dlg-speaker,
+.p8-puz-head h3 {
+  margin: 0;
+  letter-spacing: 0.12em;
+  color: #e4c68b;
+}
+
+.p8-dlg-emotion {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  color: #8ccae2;
+  font-size: 14px;
+}
+
+.p8-dlg-skip,
+.p8-puz-head button {
+  margin-left: auto;
+  background: #1b202b;
+  color: #e8e1d2;
+  border: 1px solid rgba(201, 165, 106, 0.6);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.p8-dlg-line,
+.p8-puz-desc {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 19px;
+  line-height: 1.45;
+  margin: 12px 0;
+}
+
+.p8-dlg-choices,
+.p8-puz-row,
+.p8-puz-col {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.p8-puz-col {
+  flex-direction: column;
+}
+
+.p8-dlg-choices button,
+.p8-puz-row button,
+.p8-puz-col button,
+.p8-puz-submit {
+  background: rgba(25, 29, 38, 0.9);
+  color: #e8e1d2;
+  border: 1px solid rgba(201, 165, 106, 0.5);
+  padding: 7px 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.p8-puz-submit {
+  margin-top: 10px;
+  border-color: #68b7d9;
+  color: #b7e8fa;
+}
+
+.p8-puz-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #e4c68b;
+}
+
+.p8-puz-done {
+  color: #7ee3f7;
+  font-weight: 600;
+}

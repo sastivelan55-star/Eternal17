@@ -57,7 +57,11 @@ import { ReapingEffects } from "../cycle-effects/ReapingEffects";
 import { EchoPlayback } from "../memory-system/EchoPlayback";
 import { MemoryManager, type MemorySnapshot } from "../memory-system/MemoryManager";
 import { MemoryScars } from "../memory-system/MemoryScars";
-import { SimulatedVillageCivilians } from "../reaping/NpcIntegrationAdapter";
+import { DivinePuzzleManager } from "../divine-puzzles/DivinePuzzleManager";
+import { SealShrines } from "../divine-puzzles/SealShrines";
+import type { SealId } from "../divine-puzzles/DivineSealTypes";
+import { NpcManager } from "../npc-system/NpcManager";
+import type { NpcId } from "../npc-system/NpcTypes";
 import { ReapingDirector } from "../reaping/ReapingDirector";
 import type { ResetCoordinator } from "../world-reset/ResetCoordinator";
 
@@ -66,6 +70,8 @@ export interface UnifiedSceneCallbacks {
   onDiscovery?: (name: string, subtitle: string) => void;
   onBossBanner?: (title: string | null, sub?: string) => void;
   onEchoCounter?: () => void;
+  onOpenDialogue?: (npcId: NpcId) => void;
+  onOpenPuzzle?: (sealId: SealId) => void;
 }
 
 export class AetheriaWorldScene {
@@ -107,8 +113,13 @@ export class AetheriaWorldScene {
   memoryScars?: MemoryScars;
   echoPlayback?: EchoPlayback;
   reapingEffects?: ReapingEffects;
-  npcAdapter?: SimulatedVillageCivilians;
+  npcs?: NpcManager;
+  puzzles?: DivinePuzzleManager;
+  sealShrines?: SealShrines;
   reapingDirector?: ReapingDirector;
+  lyraTrust = 0;
+  braceletKept = false;
+  private dialogueCamTarget: T.Vector3 | null = null;
   private cycleManagerRef?: CycleManager;
 
   // Legacy menu scene sun/sky refs (when world === false)
@@ -144,6 +155,9 @@ export class AetheriaWorldScene {
       memoriesSnapshot?: MemorySnapshot;
       discoveredScars?: readonly string[];
       echoRecords?: readonly import("../memory-system/EchoPlayback").EchoRecord[];
+      completedSeals?: readonly string[];
+      lyraTrust?: number;
+      braceletKept?: boolean;
     } = {},
   ): void {
     if (!this.world) {
@@ -301,11 +315,20 @@ export class AetheriaWorldScene {
         kind: "villager_flee",
       });
     }
-    this.npcAdapter = new SimulatedVillageCivilians();
+    this.npcs = new NpcManager(
+      this.scene,
+      this.heightMap,
+      options.cycleManager?.events,
+    );
+    this.puzzles = new DivinePuzzleManager(options.completedSeals ?? []);
+    this.sealShrines = new SealShrines(this.scene, this.heightMap);
+    this.lyraTrust = options.lyraTrust ?? 0;
+    this.braceletKept = options.braceletKept ?? false;
+
     if (options.cycleManager) {
       this.reapingDirector = new ReapingDirector(
         options.cycleManager,
-        this.npcAdapter,
+        this.npcs,
         this.memory,
         this.heightMap,
       );
@@ -422,8 +445,15 @@ export class AetheriaWorldScene {
     }
 
     if (input.pressed.has("KeyE")) {
+      const nearNpc = this.npcs?.findNearestInteractable(pos);
+      const nearSeal = this.puzzles?.findNearestSeal(pos);
       const scar = this.memoryScars?.inspectNearest(pos);
-      if (scar) {
+      if (nearNpc) {
+        this.dialogueCamTarget = nearNpc.position.clone();
+        this.callbacks.onOpenDialogue?.(nearNpc.profile.id);
+      } else if (nearSeal) {
+        this.callbacks.onOpenPuzzle?.(nearSeal.id);
+      } else if (scar) {
         this.memory?.unlock(scar.memoryId, this.cycleManagerRef?.cycle ?? 1);
         this.callbacks.onDiscovery?.(scar.label, "Memory Scar Preserved");
       } else {
@@ -451,6 +481,10 @@ export class AetheriaWorldScene {
 
     this.enemies?.step(1 / 60);
     this.syncEnemyRigs();
+  }
+
+  clearDialogueCamera(): void {
+    this.dialogueCamTarget = null;
   }
 
   toggleLockOn(): void {
@@ -659,6 +693,27 @@ export class AetheriaWorldScene {
       this.player.update(dt, alpha, input, s);
     }
 
+    if (this.dialogueCamTarget) {
+      const pPos = this.player.motor.position;
+      const mid = new T.Vector3(
+        (pPos.x + this.dialogueCamTarget.x) * 0.5,
+        pPos.y + 1.35,
+        (pPos.z + this.dialogueCamTarget.z) * 0.5,
+      );
+      const dx = this.dialogueCamTarget.x - pPos.x;
+      const dz = this.dialogueCamTarget.z - pPos.z;
+      const sideX = -dz;
+      const sideZ = dx;
+      const len = Math.hypot(sideX, sideZ) || 1;
+      const eye = new T.Vector3(
+        mid.x + (sideX / len) * 2.6 - (dx / (Math.hypot(dx, dz) || 1)) * 1.1,
+        mid.y + 0.35,
+        mid.z + (sideZ / len) * 2.6 - (dz / (Math.hypot(dx, dz) || 1)) * 1.1,
+      );
+      this.camera.position.lerp(eye, 0.25);
+      this.camera.lookAt(mid);
+    }
+
     this.combat?.update(dt);
 
     const pos = this.player.motor.position;
@@ -749,6 +804,13 @@ export class AetheriaWorldScene {
     this.discovery?.update(dt, pos);
     this.memoryScars?.update(dt);
     this.echoPlayback?.update(dt);
+    const threatPositions = this.enemies
+      ? this.enemies.entities
+          .filter((e) => !e.health.defeated)
+          .map((e) => ({ x: e.bb.position.x, z: e.bb.position.z }))
+      : [];
+    this.npcs?.update(dt, pos, effectiveTime, threatPositions);
+    this.sealShrines?.update(dt, this.puzzles);
 
     const cycleState = this.cycleManagerRef?.state ?? "PEACEFUL";
     this.reapingEffects?.update(dt, pos, {
@@ -800,6 +862,8 @@ export class AetheriaWorldScene {
     this.memoryScars?.dispose();
     this.echoPlayback?.dispose();
     this.reapingEffects?.dispose();
+    this.npcs?.dispose();
+    this.sealShrines?.dispose();
     this.worldEvents?.clear();
     this.menuSun?.shadow.dispose();
     this.player?.dispose();

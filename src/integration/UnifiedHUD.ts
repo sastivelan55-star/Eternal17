@@ -3,6 +3,10 @@ import "../enemy-system/ui/enemy-hud.css";
 import type { CycleStateId } from "../cycle-system/CycleConfig";
 import type { CycleSummary } from "../cycle-system/CycleHistory";
 import { MemoryJournal } from "../memory-system/MemoryJournal";
+import { DialogueUI } from "../npc-system/DialogueUI";
+import type { NpcId } from "../npc-system/NpcTypes";
+import { PuzzleUI } from "../divine-puzzles/PuzzleUI";
+import type { SealId } from "../divine-puzzles/DivineSealTypes";
 import { AETHERIA_LOCATIONS } from "../open-world/core/WorldRegistry";
 import type { LocationId, WeatherProfileId } from "../open-world/types";
 import { weapon } from "../weapon-system/config/registry";
@@ -43,6 +47,8 @@ export class UnifiedHUD {
 
   private enemyHud: EnemyHUD;
   private journal?: MemoryJournal;
+  private dialogue?: DialogueUI;
+  private puzzleUi?: PuzzleUI;
   private wheelModal: HTMLElement;
   private equipModal: HTMLElement;
   private mapModal: HTMLElement;
@@ -117,6 +123,54 @@ export class UnifiedHUD {
         this.root,
         this.scene.memory,
         () => this.cycleHooks?.getSummaries() ?? [],
+        () => this.onOverlayChanged(this.anyOverlayOpen),
+      );
+    }
+    this.dialogue = new DialogueUI(this.root, {
+      onEffect: (effect, npcId) => {
+        if (effect === "give_bracelet") {
+          this.scene.braceletKept = true;
+          this.scene.memory?.unlock(
+            "scar_bracelet_clue",
+            this.cycleHooks?.getCycleInfo().cycle ?? 1,
+          );
+          this.showDiscovery("PROTECTED BRACELET", "Survives across world resets.");
+        } else if (effect === "trust_up") {
+          if (npcId === "npc_lyra") this.scene.lyraTrust = Math.min(100, this.scene.lyraTrust + 25);
+        } else if (effect === "quest_lyra") {
+          this.scene.lyraTrust = Math.min(100, this.scene.lyraTrust + 35);
+          this.scene.memory?.unlock(
+            "rescued_lyra",
+            this.cycleHooks?.getCycleInfo().cycle ?? 1,
+          );
+        } else if (effect === "unlock_truth_clue") {
+          this.scene.memory?.unlock(
+            "the_silent_monument",
+            this.cycleHooks?.getCycleInfo().cycle ?? 1,
+          );
+        }
+      },
+      onClose: () => {
+        this.scene.clearDialogueCamera();
+        this.onOverlayChanged(this.anyOverlayOpen);
+      },
+    });
+    if (this.scene.puzzles) {
+      this.puzzleUi = new PuzzleUI(
+        this.root,
+        this.scene.puzzles,
+        () => this.cycleHooks?.getCycleInfo().remaining ?? 1020,
+        () => this.scene.enemies,
+        () => this.scene.player?.motor.position,
+        (out) => {
+          this.showDiscovery(
+            out.success ? "DIVINE SEAL AWAKENED" : "PUZZLE FAILED",
+            out.message,
+          );
+          if (out.gatewayUnlocked) {
+            this.showBossBanner("CELESTIAL GATEWAY UNLOCKED", "All Five Divine Seals Illuminated");
+          }
+        },
         () => this.onOverlayChanged(this.anyOverlayOpen),
       );
     }
@@ -306,7 +360,43 @@ export class UnifiedHUD {
   }
 
   get anyOverlayOpen(): boolean {
-    return this.wheelOpen || this.equipOpen || this.mapOpen || Boolean(this.journal?.open);
+    return (
+      this.wheelOpen ||
+      this.equipOpen ||
+      this.mapOpen ||
+      Boolean(this.journal?.open) ||
+      Boolean(this.dialogue?.open) ||
+      Boolean(this.puzzleUi?.open)
+    );
+  }
+
+  openDialogue(npcId: NpcId): void {
+    if (!this.dialogue) return;
+    this.wheelOpen = this.equipOpen = this.mapOpen = false;
+    this.journal?.toggle(false);
+    this.puzzleUi?.close();
+    const cycle = this.cycleHooks?.getCycleInfo().cycle ?? 1;
+    this.dialogue.startConversation(
+      npcId,
+      cycle,
+      this.scene.braceletKept,
+      this.scene.lyraTrust,
+    );
+    this.syncOverlays();
+  }
+
+  openPuzzle(sealId: SealId): void {
+    if (!this.puzzleUi) return;
+    this.wheelOpen = this.equipOpen = this.mapOpen = false;
+    this.journal?.toggle(false);
+    this.dialogue?.close();
+    this.puzzleUi.openSeal(sealId);
+    this.syncOverlays();
+  }
+
+  closeAllPhase8Overlays(): void {
+    this.dialogue?.close();
+    this.puzzleUi?.close();
   }
 
   toggleJournal(force?: boolean): void {
@@ -412,7 +502,14 @@ export class UnifiedHUD {
     const isReaping = info?.state === "RESOURCE_EXTRACTION" || info?.state === "MONSTER_INVASION" || info?.state === "WORLD_COLLAPSE";
 
     this.timerEl.textContent = isReaping ? "THE REAPING" : cycleDisplay;
-    this.objectiveEl.textContent = info?.objective ?? "";
+    const sealsDone = this.scene.puzzles?.completedCount ?? 0;
+    const questLine =
+      sealsDone >= 5
+        ? "Quest: Enter the Celestial Gateway (5/5 Seals)"
+        : this.scene.braceletKept
+          ? `Quest: Illuminate Five Divine Seals (${sealsDone}/5)`
+          : (info?.objective ?? "");
+    this.objectiveEl.textContent = questLine;
 
     // Update 17-segment circular divine symbol
     const elapsedMin = Math.floor((1020 - rem) / 60);
@@ -453,6 +550,8 @@ export class UnifiedHUD {
       const cd = this.scene.echoPlayback.cooldownTimer;
       statusParts.push(cd > 0 ? `ECHO ${cd.toFixed(0)}s` : "ECHO READY [G]");
     }
+    if (this.scene.braceletKept) statusParts.push("BRACELET");
+    if (this.scene.puzzles) statusParts.push(`SEALS ${this.scene.puzzles.completedCount}/5`);
     this.statusEl.textContent = statusParts.join(" · ");
 
     // Region & corruption stage top-right
@@ -477,11 +576,18 @@ export class UnifiedHUD {
       `;
     }
 
-    // Interaction prompt bottom-center
-    if (p && this.scene.interactions) {
-      const near = this.scene.interactions.findNearest(p.motor.position);
-      this.promptEl.textContent = near ? near.prompt : "";
-      this.promptEl.classList.toggle("visible", Boolean(near));
+    // Interaction prompt bottom-center (NPC -> Seal -> World Object)
+    if (p) {
+      const nearNpc = this.scene.npcs?.findNearestInteractable(p.motor.position);
+      const nearSeal = this.scene.puzzles?.findNearestSeal(p.motor.position);
+      const nearObj = this.scene.interactions?.findNearest(p.motor.position);
+      const promptText = nearNpc
+        ? `Talk to ${nearNpc.profile.name} [E]`
+        : nearSeal
+          ? `Inspect ${nearSeal.name} [E]`
+          : (nearObj?.prompt ?? "");
+      this.promptEl.textContent = promptText;
+      this.promptEl.classList.toggle("visible", Boolean(promptText));
     }
 
     if (this.discoveryTimer > 0) {
@@ -504,6 +610,8 @@ export class UnifiedHUD {
   dispose(): void {
     this.abort.abort();
     this.journal?.dispose();
+    this.dialogue?.dispose();
+    this.puzzleUi?.dispose();
     this.enemyHud.dispose();
     this.root.remove();
   }

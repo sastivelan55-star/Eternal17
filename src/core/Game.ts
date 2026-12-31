@@ -194,12 +194,17 @@ export class Game {
               memoriesSnapshot: resumeSave.memoriesSnapshot,
               discoveredScars: resumeSave.discoveredScars,
               echoRecords: resumeSave.echoRecords,
+              completedSeals: resumeSave.seals,
+              lyraTrust: resumeSave.lyraTrust,
+              braceletKept: resumeSave.braceletKept,
             }
           : { cycleManager: this.cycleManager },
         {
           onDiscovery: (name, sub) => this.hud?.showDiscovery(name, sub),
           onBossBanner: (title, sub) => this.hud?.showBossBanner(title, sub),
           onEchoCounter: () => this.hud?.showDiscovery("ECHO COUNTER", "Perfect Parry Riposte"),
+          onOpenDialogue: (npcId) => this.hud?.openDialogue(npcId),
+          onOpenPuzzle: (sealId) => this.hud?.openPuzzle(sealId),
         },
       );
       this.configure();
@@ -291,7 +296,7 @@ export class Game {
       weapons: s.combat ? [...s.combat.armoury.progress.owned] : ["echo_blade"],
       inventory: [],
       abilities: s.combat ? [...s.combat.armoury.progress.abilities] : ["echo_blade"],
-      seals: [],
+      seals: s.puzzles ? s.puzzles.serialize() : [],
       locations: s.discovery ? [...s.discovery.discovered] : [],
       memories: s.memory ? s.memory.getAll().map((m) => m.id) : [],
       decisions: {},
@@ -307,6 +312,8 @@ export class Game {
       discoveredScars: s.memoryScars?.serializeDiscovered() ?? [],
       cycleSummaries: [...this.cycleManager.history.summaries],
       echoRecords: s.echoPlayback ? [...s.echoPlayback.getRecords()] : [],
+      lyraTrust: s.lyraTrust,
+      braceletKept: s.braceletKept,
     };
     await this.saves.saveSlot(save);
     this.availableSave = save;
@@ -507,6 +514,7 @@ export class Game {
         this.hud.toggleEquip(false);
         this.hud.toggleMap(false);
         this.hud.toggleJournal(false);
+        this.hud.closeAllPhase8Overlays();
         return;
       }
       if (this.intro) {
