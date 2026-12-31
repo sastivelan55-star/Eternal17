@@ -5,6 +5,8 @@ export const selection: Record<Motion, string> = {
   Idle: "Idle",
   Walking: "Walk",
   Jogging: "Jog",
+  Sprinting: "Jog",
+  Dodging: "Jog",
   Turning: "Turn",
   Falling: "Fall",
   Paused: "Idle",
@@ -80,13 +82,17 @@ export class AnimationController {
     if (this.name !== name) this.play(name);
     if (this.current && this.name === name)
       this.current.timeScale =
-        name === "Walk" || name === "Jog"
-          ? T.MathUtils.clamp(
-              speed / (name === "Walk" ? 1.95 : 3.95),
-              0.6,
-              1.35,
-            )
-          : 1;
+        state === "Sprinting"
+          ? 1.48
+          : state === "Dodging"
+            ? 1.65
+            : name === "Walk" || name === "Jog"
+              ? T.MathUtils.clamp(
+                  speed / (name === "Walk" ? 1.95 : 3.95),
+                  0.6,
+                  1.35,
+                )
+              : 1;
     this.mixer.update(dt);
   }
   reset() {

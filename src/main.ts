@@ -1,5 +1,6 @@
 import "./styles/game.css";
 import "./styles/player.css";
+import "./styles/unified-hud.css";
 import { Game } from "./core/Game";
 const game = new Game();
 void game.boot();

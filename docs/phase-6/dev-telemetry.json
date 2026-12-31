@@ -1,0 +1,4 @@
+{
+  "villageDebug": "Jack GLB / Idle / Idle\nFeet -0.00 4.00 88.00 / 0.00 m/s | Stamina 100\nGrounded slope 0.0° capsule 1.8 × r0.3\nOrbit 3.81m pitch 10.9 yaw 0.0\nBlade hand | Weapon echo_blade\n31.0 FPS   32.3 ms\n125 calls   74283 triangles\n60 geometries   8 textures\nAetheria (25 chunks) / DEVELOPMENT_WORLD / High\nXYZ 0.29  6.08  91.73 | Enemies 0\n139 bodies\nCycle 1   17:00 ×1   Peaceful world",
+  "mirrorDebug": "Jack GLB / Idle / Idle\nFeet 42.00 15.08 -230.00 / 0.00 m/s | Stamina 100\nGrounded slope 21.8° capsule 1.8 × r0.3\nOrbit 3.81m pitch 10.9 yaw 0.0\nBlade hand | Weapon earthbreaker\n60.2 FPS   16.6 ms\n90 calls   71408 triangles\n105 geometries   8 textures\nAetheria (25 chunks) / DEVELOPMENT_WORLD / High\nXYZ 42.29  17.16  -226.27 | Enemies 4\n139 bodies\nCycle 1   16:54 ×1   Peaceful world"
+}

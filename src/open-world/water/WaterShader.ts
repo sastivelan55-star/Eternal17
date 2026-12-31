@@ -33,7 +33,7 @@ export function createWaterMaterial(
       void main() {
         vUv = uv;
         vec3 p = position;
-        float wave = sin(p.x * 1.3 + uTime * 2.1 * uWind) * cos(p.z * 1.1 + uTime * 1.7) * 0.045;
+        float wave = sin(p.x * 1.3 + uTime * 2.1 * uWind) * cos(p.z * 1.1 + uTime * 1.7) * 0.018;
         p.y += wave;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorld = wp.xyz;
@@ -51,14 +51,16 @@ export function createWaterMaterial(
       varying vec3 vWorld;
 
       void main() {
-        float flow = sin(vWorld.x * 0.9 - uTime * 2.8) * cos(vWorld.z * 1.1 - uTime * 1.9);
-        float ripple = sin((vWorld.x + vWorld.z) * 3.4 + uTime * 3.2 * uWind) * 0.5 + 0.5;
-        float edgeFoam = smoothstep(0.42, 0.5, abs(vUv.x - 0.5));
-        vec3 base = mix(uDeep, uShallow, 0.45 + 0.3 * ripple + 0.2 * flow);
+        float flowA = sin(vWorld.x * 0.85 - uTime * 1.9) * cos(vWorld.z * 0.95 - uTime * 1.4);
+        float flowB = sin(vWorld.z * 1.4 + uTime * 1.6) * cos(vWorld.x * 1.25 - uTime * 1.2);
+        float ripple = (flowA * 0.5 + flowB * 0.5) * 0.5 + 0.5;
+        float shimmer = pow(max(0.0, sin(vWorld.x * 2.1 + uTime * 2.4 * uWind) * cos(vWorld.z * 2.3 - uTime * 2.0)), 4.0);
+        float edgeFoam = smoothstep(0.45, 0.5, length(vUv - vec2(0.5)));
+        vec3 base = mix(uDeep, uShallow, 0.42 + 0.28 * ripple);
         vec3 corruptWater = vec3(0.24, 0.12, 0.15);
         base = mix(base, corruptWater, uCorruption * 0.65);
-        vec3 foam = vec3(0.84, 0.89, 0.92);
-        vec3 finalCol = mix(base, foam, edgeFoam * 0.42 + pow(ripple, 6.0) * 0.16);
+        vec3 foam = vec3(0.78, 0.85, 0.88);
+        vec3 finalCol = mix(base, foam, edgeFoam * 0.28 + shimmer * 0.12);
         gl_FragColor = vec4(finalCol, uOpacity);
       }
     `,

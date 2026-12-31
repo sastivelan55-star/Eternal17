@@ -1,3 +1,5 @@
+import type { PlayerTendencySnapshot } from "../enemy-system/types";
+
 export interface SaveV1 {
   version: 1;
   id: string;
@@ -18,6 +20,14 @@ export interface SaveV1 {
   playtime: number;
   lastSaved: number;
 }
+
+export interface SaveV2 extends Omit<SaveV1, "version"> {
+  version: 2;
+  weaponProgressJson?: string;
+  waypoints?: { id: string; label: string; position: { x: number; z: number } }[];
+  reflectionTendencies?: PlayerTendencySnapshot | null;
+}
+
 export function validate(data: unknown): data is SaveV1 {
   if (!data || typeof data !== "object") return false;
   const s = data as SaveV1;
@@ -49,41 +59,104 @@ export function validate(data: unknown): data is SaveV1 {
     Object.values(s.decisions).every((x) => typeof x === "string")
   );
 }
-// Reject unknown versions until an explicit migration exists.
-export function migrate(data: unknown) {
-  return validate(data) ? data : null;
+
+export function validateV2(data: unknown): data is SaveV2 {
+  if (!data || typeof data !== "object") return false;
+  const s = data as SaveV2;
+  return (
+    s.version === 2 &&
+    Array.isArray(s.waypoints) &&
+    validate({ ...s, version: 1 })
+  );
 }
+
+// Preserve v1 compatibility & migrate v1 -> v2 explicitly while rejecting unknown versions.
+export function migrate(data: unknown): SaveV2 | null {
+  if (validateV2(data)) return data;
+  if (validate(data)) {
+    return {
+      ...data,
+      version: 2,
+      waypoints: [],
+      reflectionTendencies: null,
+    };
+  }
+  return null;
+}
+
 export class SaveStore {
   private db?: IDBDatabase;
-  async hasSave() {
-    return new Promise<boolean>((resolve, reject) => {
+
+  private async openDb(): Promise<IDBDatabase> {
+    if (this.db) return this.db;
+    return new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open("eternal17", 1);
-      req.onupgradeneeded = () =>
-        req.result.createObjectStore("slots", { keyPath: "id" });
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains("slots")) {
+          req.result.createObjectStore("slots", { keyPath: "id" });
+        }
+      };
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(Error("Save storage busy"));
       req.onsuccess = () => {
         const db = (this.db = req.result);
         db.onversionchange = () => db.close();
-        try {
-          const cursor = db
-            .transaction("slots")
-            .objectStore("slots")
-            .openCursor();
-          cursor.onerror = () => reject(cursor.error);
-          cursor.onsuccess = () => {
-            const c = cursor.result;
-            if (!c) resolve(false);
-            else if (migrate(c.value)) resolve(true);
-            else c.continue();
-          };
-        } catch (e) {
-          reject(e);
-        }
+        resolve(db);
       };
     });
   }
+
+  async hasSave(): Promise<boolean> {
+    const db = await this.openDb();
+    return new Promise<boolean>((resolve, reject) => {
+      try {
+        const cursor = db
+          .transaction("slots")
+          .objectStore("slots")
+          .openCursor();
+        cursor.onerror = () => reject(cursor.error);
+        cursor.onsuccess = () => {
+          const c = cursor.result;
+          if (!c) resolve(false);
+          else if (migrate(c.value)) resolve(true);
+          else c.continue();
+        };
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  async loadSlot(id = "autosave"): Promise<SaveV2 | null> {
+    const db = await this.openDb();
+    return new Promise<SaveV2 | null>((resolve, reject) => {
+      try {
+        const req = db.transaction("slots").objectStore("slots").get(id);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve(migrate(req.result));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  async saveSlot(save: SaveV2): Promise<void> {
+    if (!validateV2(save)) throw Error("Invalid SaveV2 payload");
+    const db = await this.openDb();
+    return new Promise<void>((resolve, reject) => {
+      try {
+        const tx = db.transaction("slots", "readwrite");
+        tx.objectStore("slots").put(save);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
   dispose() {
     this.db?.close();
+    this.db = undefined;
   }
 }

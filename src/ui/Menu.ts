@@ -2,17 +2,17 @@ import { cameraControls } from "./SettingsMenu";
 export const title =
   '<div class="crest"><img src="./favicon.svg" alt=""></div><h1>ETERNAL <span>17</span></h1><em>The world forgets. You remember.</em>';
 export const controls =
-  "<p><b>Available · exploration</b></p><p>" +
+  "<p><b>Exploration &amp; Movement</b></p><p>" +
   cameraControls +
-  "</p><p>Click to capture the mouse or drag to look. Escape pauses or goes back.</p><p><b>Planned · Jack</b></p>" +
+  "</p><p>Click to capture the mouse or drag to look. Escape pauses or goes back.</p><p><b>Combat &amp; World</b></p>" +
   [
-    ["Shift", "Sprint (future mapping)"],
-    ["Space / C", "Dodge / Jump"],
-    ["Left / Right mouse", "Light / Heavy attack"],
-    ["F / Q / R", "Block or parry / Special / Divine"],
-    ["E / X", "Interact / Execution"],
-    ["1–4 / Tab", "Weapons / Lock-on"],
-    ["M / I", "Map / Inventory"],
+    ["Shift / F", "Walk / Sprint"],
+    ["Space / C / X", "Jump / Dodge Roll or Backstep / Stealth Crouch"],
+    ["Left / Right mouse (J / K)", "Light / Heavy attack"],
+    ["Q / Z", "Block &amp; Perfect Parry / Weapon Ability"],
+    ["1–4 / Tab", "Switch weapon (Echo Shift) / Weapon Wheel"],
+    ["L / E", "Lock-on target / Interact"],
+    ["M / I", "World Map / Equipment"],
   ]
     .map(([a, b]) => '<div class="row"><span>' + a + "</span>" + b + "</div>")
     .join("");

@@ -4,7 +4,7 @@ import { groups } from "../../engine/PhysicsWorld";
 import { CHUNK_SEGMENTS, CHUNK_SIZE } from "../core/WorldConfig";
 
 export class TerrainCollision {
-  private colliders = new Map<string, R.Collider>();
+  private bodies = new Map<string, R.RigidBody>();
 
   constructor(private readonly physics?: PhysicsWorld) {}
 
@@ -15,7 +15,7 @@ export class TerrainCollision {
     heightfield: Float32Array,
     segments = CHUNK_SEGMENTS,
   ): void {
-    if (!this.physics || this.colliders.has(key)) return;
+    if (!this.physics || this.bodies.has(key)) return;
     const body = this.physics.world.createRigidBody(
       R.RigidBodyDesc.fixed().setTranslation(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE),
     );
@@ -24,19 +24,19 @@ export class TerrainCollision {
       y: 1,
       z: CHUNK_SIZE,
     }).setCollisionGroups((groups.ground << 16) | 65535);
-    const collider = this.physics.world.createCollider(shape, body);
-    this.colliders.set(key, collider);
+    this.physics.world.createCollider(shape, body);
+    this.bodies.set(key, body);
   }
 
   detachChunkCollider(key: string): void {
-    const collider = this.colliders.get(key);
-    if (!collider || !this.physics) return;
-    this.physics.remove(collider);
-    this.colliders.delete(key);
+    const body = this.bodies.get(key);
+    if (!body || !this.physics) return;
+    this.physics.world.removeRigidBody(body);
+    this.bodies.delete(key);
   }
 
   dispose(): void {
-    for (const key of [...this.colliders.keys()]) {
+    for (const key of [...this.bodies.keys()]) {
       this.detachChunkCollider(key);
     }
   }

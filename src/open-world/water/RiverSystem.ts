@@ -41,7 +41,10 @@ export class WaterWorldSystem {
     // Water splash / mist particles
     this.splashPositions = new Float32Array(90 * 3);
     const sGeo = new T.BufferGeometry();
-    sGeo.setAttribute("position", new T.BufferAttribute(this.splashPositions, 3));
+    sGeo.setAttribute(
+      "position",
+      new T.BufferAttribute(this.splashPositions, 3),
+    );
     this.splashParticles = new T.Points(
       sGeo,
       new T.PointsMaterial({
@@ -76,7 +79,8 @@ export class WaterWorldSystem {
       const nx = -tz / len;
       const nz = tx / len;
 
-      if (i > 0) totalLen += Math.hypot(curr.x - pts[i - 1].x, curr.z - pts[i - 1].z);
+      if (i > 0)
+        totalLen += Math.hypot(curr.x - pts[i - 1].x, curr.z - pts[i - 1].z);
       const groundY = this.heightMap.sampleHeight(curr.x, curr.z);
       const waterY = groundY + 1.15;
 
@@ -109,12 +113,25 @@ export class WaterWorldSystem {
   }
 
   private buildLakesAndPools(): void {
-    const pools: { id: string; x: number; y: number; z: number; r: number }[] = [
-      { id: "sunken_temple_basin", x: 138, y: 1.38, z: 36, r: 34 },
-      { id: "mirror_sanctuary_pool", x: 42, y: 16.06, z: -242, r: 19 },
-      { id: "crystal_cavern_lake", x: -228, y: -14.1, z: -158, r: 18 },
-      { id: "forest_spring", x: -152, y: this.heightMap.sampleHeight(-152, -26) + 0.8, z: -26, r: 11 },
-    ];
+    const pools: { id: string; x: number; y: number; z: number; r: number }[] =
+      [
+        { id: "sunken_temple_basin", x: 138, y: 1.38, z: 36, r: 34 },
+        {
+          id: "mirror_sanctuary_pool",
+          x: 42,
+          y: this.heightMap.sampleHeight(42, -242) + 0.12,
+          z: -242,
+          r: 10.5,
+        },
+        { id: "crystal_cavern_lake", x: -228, y: -14.1, z: -158, r: 18 },
+        {
+          id: "forest_spring",
+          x: -152,
+          y: this.heightMap.sampleHeight(-152, -26) + 0.25,
+          z: -26,
+          r: 11,
+        },
+      ];
 
     for (const p of pools) {
       const geo = new T.CircleGeometry(p.r, 36).rotateX(-Math.PI / 2);
@@ -133,8 +150,22 @@ export class WaterWorldSystem {
   }
 
   private buildWaterfalls(): void {
-    const falls: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [
-      { x: -154, y: this.heightMap.sampleHeight(-154, -30) + 5.5, z: -30, w: 4.2, h: 11, ry: 0.4 },
+    const falls: {
+      x: number;
+      y: number;
+      z: number;
+      w: number;
+      h: number;
+      ry: number;
+    }[] = [
+      {
+        x: -154,
+        y: this.heightMap.sampleHeight(-154, -30) + 5.5,
+        z: -30,
+        w: 4.2,
+        h: 11,
+        ry: 0.4,
+      },
       { x: 158, y: 7.5, z: 24, w: 5.5, h: 12, ry: -0.9 },
       { x: 240, y: 21, z: -248, w: 6.0, h: 18, ry: -0.6 },
     ];
@@ -147,7 +178,11 @@ export class WaterWorldSystem {
     }
   }
 
-  sampleWaterAt(pos: Vec3): { inWater: boolean; depth: number; surfaceY: number } {
+  sampleWaterAt(pos: Vec3): {
+    inWater: boolean;
+    depth: number;
+    surfaceY: number;
+  } {
     for (const z of this.waterZones) {
       const d = Math.hypot(pos.x - z.x, pos.z - z.z);
       if (d <= z.radius && Math.abs(pos.y - z.surfaceY) < 2.2) {
@@ -173,12 +208,16 @@ export class WaterWorldSystem {
     const wCheck = this.sampleWaterAt(playerPos);
     if (wCheck.inWater && playerMoving) {
       this.splashTimer = 0.25;
-      this.events?.emit("WaterEntered", { position: { ...playerPos }, depth: wCheck.depth });
+      this.events?.emit("WaterEntered", {
+        position: { ...playerPos },
+        depth: wCheck.depth,
+      });
       for (let i = 0; i < 90; i++) {
         const a = (i / 90) * Math.PI * 2;
         const r = 0.35 + ((i * 7) % 10) * 0.07;
         this.splashPositions[i * 3] = playerPos.x + Math.cos(a) * r;
-        this.splashPositions[i * 3 + 1] = wCheck.surfaceY + 0.08 + ((i % 5) * 0.07);
+        this.splashPositions[i * 3 + 1] =
+          wCheck.surfaceY + 0.08 + (i % 5) * 0.07;
         this.splashPositions[i * 3 + 2] = playerPos.z + Math.sin(a) * r;
       }
       this.splashParticles.geometry.attributes.position.needsUpdate = true;
@@ -199,7 +238,8 @@ export class WaterWorldSystem {
     this.group.traverse((o) => {
       if (o instanceof T.Mesh || o instanceof T.Points) {
         o.geometry.dispose();
-        if (o instanceof T.Points && o.material instanceof T.Material) o.material.dispose();
+        if (o instanceof T.Points && o.material instanceof T.Material)
+          o.material.dispose();
       }
     });
     this.group.removeFromParent();

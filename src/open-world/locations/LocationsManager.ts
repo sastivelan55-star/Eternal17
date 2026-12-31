@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PhysicsWorld } from "../../engine/PhysicsWorld";
 import type { HeightMap } from "../terrain/HeightMap";
 import type { InteractionAnchor } from "../types";
@@ -49,6 +50,9 @@ export class LocationsManager {
     buildCelestialGateway(builder, this.interactions, this.floatingStones);
     buildThroneOfRuin(builder, this.interactions, this.floatingStones);
 
+    // Batch static location meshes by material to slash draw calls from ~400 down to ~13
+    this.batchStaticMeshes();
+
     // Chimney smoke particles above Dawnfall cottages
     const count = Math.max(1, this.smokeBase.length) * 18;
     this.smokePositions = new Float32Array(count * 3);
@@ -66,6 +70,45 @@ export class LocationsManager {
     );
     this.group.add(this.chimneySmoke);
     scene.add(this.group);
+  }
+
+  private batchStaticMeshes(): void {
+    const dynamicSet = new Set<T.Object3D>(this.floatingStones.map((f) => f.mesh));
+    if (this.jackDoorMesh) dynamicSet.add(this.jackDoorMesh);
+
+    const batches = new Map<T.Material, T.BufferGeometry[]>();
+    const toRemove: T.Mesh[] = [];
+
+    for (const child of this.group.children) {
+      if (!(child instanceof T.Mesh) || dynamicSet.has(child)) continue;
+      if (Array.isArray(child.material)) continue;
+      child.updateMatrix();
+      const g = (child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone());
+      g.deleteAttribute("uv");
+      g.applyMatrix4(child.matrix);
+      let list = batches.get(child.material);
+      if (!list) {
+        list = [];
+        batches.set(child.material, list);
+      }
+      list.push(g);
+      toRemove.push(child);
+    }
+
+    for (const m of toRemove) this.group.remove(m);
+
+    for (const [mat, geos] of batches) {
+      if (geos.length === 0) continue;
+      const merged = mergeGeometries(geos);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      const mesh = new T.Mesh(merged, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = "AetheriaBatchedArchitecture";
+      this.group.add(mesh);
+      this.palette.geometries.push(merged);
+    }
   }
 
   update(dt: number, windX: number, windZ: number): void {

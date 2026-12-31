@@ -7,41 +7,48 @@ import { PhysicsWorld } from "../engine/PhysicsWorld";
 import { InputManager } from "../engine/InputManager";
 import { AudioManager } from "../engine/AudioManager";
 import { AssetManager } from "../engine/AssetManager";
-import { SaveStore } from "../save/SaveStore";
+import { SaveStore, type SaveV2 } from "../save/SaveStore";
 import { parse, defaults, storageKey, type Settings } from "../config/Settings";
 import { settingsMenu } from "../ui/SettingsMenu";
 import { controls, credits, info, nav } from "../ui/Menu";
 import { progress, notice } from "../ui/LoadingScreen";
 import { debugKey, updateDebug } from "../ui/DebugOverlay";
+import { UnifiedHUD } from "../integration/UnifiedHUD";
+import { restore as restoreWeaponProgress, serialize as serializeWeaponProgress } from "../weapon-system/inventory/progress";
 
 const paint = () =>
   new Promise<void>((done) =>
     requestAnimationFrame(() => requestAnimationFrame(() => done())),
   );
+
 export class Game {
   root = document.querySelector<HTMLElement>("#ui")!;
   canvas = document.querySelector("canvas")!;
   renderer!: Renderer;
   input!: InputManager;
-  scenes = new SceneManager();
   state = new GameStateManager();
   audio = new AudioManager();
+  scenes = new SceneManager(this.state.clock.bus, this.audio);
   assets = new AssetManager();
   saves = new SaveStore();
   settings = { ...defaults };
   speed = 1;
+  hud?: UnifiedHUD;
+  private availableSave: SaveV2 | null = null;
+  private playtime = 0;
   private events = new AbortController();
   private intro?: CinematicDirector;
-  private timer?: HTMLElement;
   private shadowElapsed = 0;
   private loop = new GameLoop(
     () => {
-      if (this.input.active && !document.hidden)
-        this.scenes.current?.player?.fixed(this.input);
+      if (this.input.active && !document.hidden && !this.hud?.anyOverlayOpen) {
+        this.scenes.current?.fixed(this.input);
+      }
     },
     (dt, alpha) => this.frame(dt, alpha),
     (e) => this.fail(e),
   );
+
   async boot() {
     try {
       this.state.set("LOADING");
@@ -110,10 +117,11 @@ export class Game {
         opts,
       );
       progress(12);
-      void this.saves
-        .hasSave()
+      await this.saves
+        .loadSlot("autosave")
         .then((found) => {
-          if (found) notice("Save detected. Story playback is planned.");
+          this.availableSave = found;
+          if (found) notice("Save detected. Continue available.");
         })
         .catch((e) => {
           console.warn(e);
@@ -139,9 +147,12 @@ export class Game {
       this.fail(e);
     }
   }
-  private async switchScene(world: boolean, first = false) {
+
+  private async switchScene(world: boolean, first = false, resumeSave: SaveV2 | null = null) {
     try {
       this.loop.stop();
+      this.hud?.dispose();
+      this.hud = undefined;
       this.show("LOADING");
       progress(first ? 60 : 0);
       await paint();
@@ -158,23 +169,91 @@ export class Game {
               return undefined;
             })
         : undefined;
-      this.scenes.enter(world, asset);
+
+      const weaponProgress = resumeSave?.weaponProgressJson
+        ? restoreWeaponProgress(resumeSave.weaponProgressJson)
+        : undefined;
+
+      this.scenes.enter(
+        world,
+        asset,
+        resumeSave
+          ? {
+              spawnPos: resumeSave.position,
+              weaponProgress,
+              discoveredLocations: resumeSave.locations as never,
+              reflectionTendencies: resumeSave.reflectionTendencies ?? null,
+              waypoints: resumeSave.waypoints ?? [],
+            }
+          : undefined,
+        {
+          onDiscovery: (name, sub) => this.hud?.showDiscovery(name, sub),
+          onBossBanner: (title, sub) => this.hud?.showBossBanner(title, sub),
+          onEchoCounter: () => this.hud?.showDiscovery("ECHO COUNTER", "Perfect Parry Riposte"),
+        },
+      );
       this.configure();
       progress(85);
       this.frame(0);
       await paint();
       if (this.state.state === "ERROR") return;
       if (world) {
-        this.state.clock.reset(1);
+        this.state.clock.reset(resumeSave?.cycle ?? 1);
+        if (resumeSave) {
+          this.state.clock.remaining = resumeSave.remaining;
+          this.playtime = resumeSave.playtime;
+          if (this.scenes.current?.player) {
+            this.scenes.current.player.health = resumeSave.health;
+            this.scenes.current.player.motor.stamina.current = resumeSave.stamina;
+          }
+        } else {
+          this.playtime = 0;
+        }
         this.speed = 1;
       }
-      this.show(world ? "CINEMATIC" : "MAIN_MENU");
+      this.show(world ? (resumeSave ? "DEVELOPMENT_WORLD" : "CINEMATIC") : "MAIN_MENU");
       progress(100);
       if (!document.hidden) this.loop.start();
     } catch (e) {
       this.fail(e);
     }
   }
+
+  private async saveCurrentSession() {
+    const s = this.scenes.current;
+    if (!s?.world || !s.player) return;
+    const pos = s.player.motor.position;
+    const refl = s.enemies?.entities.find((e) => e.def.id === "forgotten_reflection");
+    const save: SaveV2 = {
+      version: 2,
+      id: "autosave",
+      playerName: "Jack",
+      chapter: "Aetheria",
+      cycle: this.state.clock.cycle,
+      remaining: this.state.clock.remaining,
+      position: [pos.x, pos.y, pos.z],
+      health: s.player.health,
+      stamina: s.player.motor.stamina.current,
+      weapons: s.combat ? [...s.combat.armoury.progress.owned] : ["echo_blade"],
+      inventory: [],
+      abilities: s.combat ? [...s.combat.armoury.progress.abilities] : ["echo_blade"],
+      seals: [],
+      locations: s.discovery ? [...s.discovery.discovered] : [],
+      memories: [],
+      decisions: {},
+      playtime: this.playtime,
+      lastSaved: Date.now(),
+      weaponProgressJson: s.combat
+        ? serializeWeaponProgress(s.combat.armoury.progress)
+        : undefined,
+      waypoints: s.worldMap ? [...s.worldMap.model.waypoints] : [],
+      reflectionTendencies: refl?.adaptation?.getTendencySnapshot(Date.now()) ?? null,
+    };
+    await this.saves.saveSlot(save);
+    this.availableSave = save;
+    notice("Progress saved.");
+  }
+
   private configure() {
     const s = this.settings;
     document.body.classList.toggle("contrast", s.contrast);
@@ -185,6 +264,7 @@ export class Game {
     this.audio.apply(s);
     this.loop.limit = Number(s.fps) || 0;
   }
+
   private apply(s: Settings) {
     try {
       if (s.fullscreen !== !!document.fullscreenElement) {
@@ -210,22 +290,30 @@ export class Game {
     this.configure();
     this.back();
   }
+
   private back = () => this.show(this.state.parent);
+
   private pause() {
-    if (this.input.active) this.show("PAUSED");
+    if (this.input.active && !this.hud?.anyOverlayOpen) this.show("PAUSED");
   }
+
   replay() {
-    this.scenes.current?.player?.reset();
+    const s = this.scenes.current;
+    s?.player?.reset(0, 88, (u, v) => s.heightMap?.sampleHeight(u, v) ?? 0);
     this.show("CINEMATIC");
   }
+
   private resume(capture: boolean) {
     this.show("DEVELOPMENT_WORLD");
     if (capture) this.input.capture();
   }
+
   private show(next: State) {
     this.intro?.dispose();
     this.intro = undefined;
-    this.timer = undefined;
+    this.hud?.dispose();
+    this.hud = undefined;
+
     const scene = this.scenes.current,
       player = scene?.player;
     if (player) player.motor.paused = next !== "DEVELOPMENT_WORLD";
@@ -243,7 +331,9 @@ export class Game {
     switch (next) {
       case "MAIN_MENU":
         nav(root, false, {
-          Continue: null,
+          Continue: this.availableSave
+            ? () => this.switchScene(true, false, this.availableSave)
+            : null,
           "New Game": () => this.switchScene(true),
           Settings: settings,
           Controls: () => this.show("CONTROLS"),
@@ -253,6 +343,9 @@ export class Game {
       case "PAUSED":
         nav(root, true, {
           Resume: () => this.resume(true),
+          "Save Progress": () => {
+            void this.saveCurrentSession().catch(console.warn);
+          },
           Controls: () => this.show("CONTROLS"),
           Settings: settings,
           "Main Menu": () => this.switchScene(false),
@@ -281,7 +374,8 @@ export class Game {
           "Restart cycle": () => {
             this.state.clock.reset();
             this.speed = 1;
-            player!.reset();
+            scene?.restoreWorld();
+            player!.reset(0, 88, (u, v) => scene?.heightMap?.sampleHeight(u, v) ?? 0);
             this.resume(true);
           },
           "Main Menu": () => this.switchScene(false),
@@ -289,18 +383,43 @@ export class Game {
         root.querySelector("h2")!.textContent = "The Reaping";
         break;
       case "DEVELOPMENT_WORLD":
-        root.innerHTML =
-          '<div class="hud adventurer"><div class="life"><i></i></div><div class="clock"><img src="./favicon.svg" alt=""><span id="cycle"></span></div><aside>WASD &nbsp; Move　·　Shift &nbsp; Walk　·　Click &nbsp; Look　·　Esc &nbsp; Pause</aside></div>';
-        root.querySelector<HTMLElement>(".life i")!.style.width =
-          (100 * player!.health) / player!.maxHealth + "%";
-        this.timer = root.querySelector<HTMLElement>("#cycle")!;
-        this.timer.textContent = this.state.clock.display;
+        this.hud = new UnifiedHUD(
+          root,
+          scene!,
+          (anyOpen) => {
+            if (anyOpen && document.pointerLockElement) {
+              document.exitPointerLock();
+            }
+          },
+          import.meta.env.DEV,
+        );
+        this.hud.update(0, this.state.clock.display);
         break;
     }
   }
+
   private key(e: KeyboardEvent) {
     if (import.meta.env.DEV) debugKey(this, e);
+    if (e.code === "Tab" && this.state.state === "DEVELOPMENT_WORLD") {
+      e.preventDefault();
+      this.hud?.toggleWheel();
+      return;
+    }
+    if (e.code === "KeyI" && this.state.state === "DEVELOPMENT_WORLD") {
+      this.hud?.toggleEquip();
+      return;
+    }
+    if (e.code === "KeyM" && this.state.state === "DEVELOPMENT_WORLD") {
+      this.hud?.toggleMap();
+      return;
+    }
     if (e.code === "Escape") {
+      if (this.hud?.anyOverlayOpen) {
+        this.hud.toggleWheel(false);
+        this.hud.toggleEquip(false);
+        this.hud.toggleMap(false);
+        return;
+      }
       if (this.intro) {
         this.resume(false);
         return;
@@ -324,39 +443,50 @@ export class Game {
       ].focus();
     }
   }
+
   private frame(dt: number, alpha = 1) {
     const scene = this.scenes.current!;
-    const active = this.input.active;
+    const active = this.input.active && !this.hud?.anyOverlayOpen;
     if (this.intro?.update(dt)) this.resume(false);
-    if (active) scene.player?.update(dt, alpha, this.input, this.settings);
-    if (import.meta.env.DEV) scene.physics?.refresh();
+
+    if (active) {
+      const c = this.state.clock;
+      c.tick(dt * (import.meta.env.DEV ? this.speed : 1));
+      this.playtime += dt;
+      if (!c.remaining) this.show("EXPIRED");
+    }
+
     scene.update(
       scene.world && !active && !this.intro ? 0 : dt,
       this.input,
       this.settings,
+      alpha,
+      this.state.clock.remaining,
     );
+
+    if (import.meta.env.DEV) scene.physics?.refresh();
+    if (this.hud && active) {
+      this.hud.update(dt, this.state.clock.display);
+    } else if (this.hud && this.hud.anyOverlayOpen) {
+      this.hud.update(0, this.state.clock.display);
+    }
+
     if (
       scene.world &&
       this.renderer.gl.shadowMap.enabled &&
       (active || this.intro)
     ) {
       this.shadowElapsed += dt;
-      if (scene.player!.motor.speed > 0.1 || this.shadowElapsed >= 1 / 12) {
+      if ((scene.player?.motor.speed ?? 0) > 0.1 ? this.shadowElapsed >= 0.12 : this.shadowElapsed >= 0.4) {
         this.renderer.gl.shadowMap.needsUpdate = true;
         this.shadowElapsed = 0;
       }
     }
     this.input.flush();
-    if (active) {
-      const c = this.state.clock;
-      c.tick(dt * (import.meta.env.DEV ? this.speed : 1));
-      if (this.timer && this.timer.textContent !== c.display)
-        this.timer.textContent = c.display;
-      if (!c.remaining) this.show("EXPIRED");
-    }
     this.renderer.render(scene.scene, scene.camera);
     if (import.meta.env.DEV) updateDebug(this);
   }
+
   private fail(e: unknown) {
     console.error(e);
     this.loop.stop();
@@ -373,9 +503,11 @@ export class Game {
       e instanceof Error ? e.message : "Scene initialization failed.";
     this.root.querySelector("button")!.textContent = "Retry";
   }
+
   dispose() {
     this.loop.stop();
     this.intro?.dispose();
+    this.hud?.dispose();
     this.events.abort();
     this.input.dispose();
     this.scenes.exit();

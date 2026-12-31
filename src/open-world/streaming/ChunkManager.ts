@@ -2,9 +2,9 @@ import * as T from "three";
 import { CHUNK_SIZE, HALF_WORLD, QUALITY_PRESETS } from "../core/WorldConfig";
 import type { WorldEventBus } from "../core/WorldEvents";
 import type { QualityTier, Vec3 } from "../types";
-import { TerrainCollision } from "./TerrainCollision";
-import { TerrainGenerator } from "./TerrainGenerator";
-import { createTerrainMaterial, type TerrainMaterialController } from "./TerrainMaterial";
+import { TerrainCollision } from "../terrain/TerrainCollision";
+import { TerrainGenerator } from "../terrain/TerrainGenerator";
+import { createTerrainMaterial, type TerrainMaterialController } from "../terrain/TerrainMaterial";
 
 export interface LoadedChunk {
   key: string;

@@ -2,9 +2,11 @@ import { SkeletonHelper } from "three";
 import { config } from "../player/PlayerPhysics";
 import type { Game } from "../core/Game";
 import { stages } from "../timeloop/CycleClock";
+
 const node = document.querySelector<HTMLElement>("#debug")!;
 let frames = 0,
   last = 0;
+
 export function debugKey(game: Game, e: KeyboardEvent) {
   const c = game.state.clock;
   if (e.code === "F3") {
@@ -14,8 +16,13 @@ export function debugKey(game: Game, e: KeyboardEvent) {
   if (!game.input.active) return;
   const scene = game.scenes.current!,
     p = scene.player!;
-  if (["F4", "F6", "F7", "F8", "F9"].includes(e.code)) e.preventDefault();
+  if (["F4", "F5", "F6", "F7", "F8", "F9", "F10"].includes(e.code)) {
+    e.preventDefault();
+  }
   switch (e.code) {
+    case "F5":
+      scene.combat?.unlockAllDevWeapons();
+      break;
     case "F6":
       if (!p.helper) {
         p.helper = new SkeletonHelper(p.model.rig);
@@ -34,12 +41,16 @@ export function debugKey(game: Game, e: KeyboardEvent) {
       node.hidden = false;
       break;
     case "F8":
-      p.reset();
+      p.reset(0, 88, (u, v) => scene.heightMap?.sampleHeight(u, v) ?? 0);
       break;
     case "F9":
       game.replay();
       break;
+    case "F10":
+      game.hud?.toggleDevDrawer();
+      break;
     case "KeyB":
+      scene.combat?.armoury.draw();
       p.blade.attach(p.blade.drawn ? "back" : "right");
       break;
     case "F4":
@@ -61,10 +72,12 @@ export function debugKey(game: Game, e: KeyboardEvent) {
       noticeSpeed(game.speed);
   }
 }
+
 function noticeSpeed(speed: number) {
   node.hidden = false;
   node.textContent = "Cycle speed ×" + speed;
 }
+
 export function updateDebug(game: Game) {
   const now = performance.now();
   frames++;
@@ -76,6 +89,7 @@ export function updateDebug(game: Game) {
   const p = s.player,
     m = p?.motor,
     v = p?.view;
+  const drawn = s.combat ? s.combat.armoury.drawn : p?.blade.drawn;
   node.textContent = [
     ...(p && m && v
       ? [
@@ -92,7 +106,8 @@ export function updateDebug(game: Game) {
               .join(" ") +
             " / " +
             m.speed.toFixed(2) +
-            " m/s",
+            " m/s | Stamina " +
+            Math.round(m.stamina.current),
           (m.grounded ? "Grounded" : "Air") +
             " slope " +
             m.slope.toFixed(1) +
@@ -107,13 +122,13 @@ export function updateDebug(game: Game) {
             (v.pitch * 57.296).toFixed(1) +
             " yaw " +
             (v.yaw * 57.296).toFixed(1),
-          "Blade " + (p.blade.drawn ? "hand" : "back"),
+          "Blade " + (drawn ? "hand" : "back") + " | Weapon " + (s.combat?.armoury.state.current ?? "echo_blade"),
         ]
       : []),
     (1000 / ms).toFixed(1) + " FPS   " + ms.toFixed(1) + " ms",
     gl.render.calls + " calls   " + gl.render.triangles + " triangles",
     gl.memory.geometries + " geometries   " + gl.memory.textures + " textures",
-    (s.world ? "Aetheria" : "Sanctuary") +
+    (s.world ? "Aetheria (" + (s.chunks?.loaded.size ?? 0) + " chunks)" : "Sanctuary") +
       " / " +
       game.state.state +
       " / " +
@@ -122,7 +137,9 @@ export function updateDebug(game: Game) {
       s.camera.position
         .toArray()
         .map((n) => n.toFixed(2))
-        .join("  "),
+        .join("  ") +
+      " | Enemies " +
+      (s.enemies?.entities.length ?? 0),
     (s.physics?.world.bodies.len() ?? 0) + " bodies",
     "Cycle " +
       c.cycle +

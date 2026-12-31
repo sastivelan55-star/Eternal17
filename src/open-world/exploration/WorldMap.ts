@@ -59,8 +59,8 @@ export class WorldMapRenderer {
 
   constructor(private readonly heightMap: HeightMap) {
     this.terrainCache = document.createElement("canvas");
-    this.terrainCache.width = 400;
-    this.terrainCache.height = 400;
+    this.terrainCache.width = 180;
+    this.terrainCache.height = 180;
     this.bakeTerrainParchment();
   }
 
