@@ -1,0 +1,64 @@
+import * as T from "three";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { PlayerPhysics } from "./PlayerPhysics";
+import { PlayerModel } from "./PlayerModel";
+import { AnimationController } from "../animation/AnimationController";
+import { EchoBlade } from "../equipment/EchoBlade";
+import { ThirdPersonCamera } from "../camera/ThirdPersonCamera";
+import type { PhysicsWorld } from "../engine/PhysicsWorld";
+import { bindings, type InputManager } from "../engine/InputManager";
+import type { Settings } from "../config/Settings";
+export class Player {
+  model: PlayerModel;
+  motor: PlayerPhysics;
+  view: ThirdPersonCamera;
+  anim: AnimationController;
+  blade: EchoBlade;
+  health = 100;
+  readonly maxHealth = 100;
+  helper?: T.SkeletonHelper;
+  inspect = false;
+  constructor(world: PhysicsWorld, camera: T.PerspectiveCamera, asset?: GLTF) {
+    this.motor = new PlayerPhysics(world);
+    this.model = new PlayerModel(asset);
+    const { right, back, left } = this.model.sockets;
+    this.blade = new EchoBlade(right, back, left);
+    this.anim = new AnimationController(this.model.rig, this.model.actions);
+    this.view = new ThirdPersonCamera(camera, world.world);
+    this.sync();
+  }
+  private sync() {
+    this.model.root.visible = true;
+    this.model.root.position.copy(this.motor.position);
+    this.model.root.rotation.y = this.motor.yaw;
+    this.view.reset(this.motor.position, this.motor.yaw);
+    this.anim.reset();
+    this.inspect = false;
+  }
+  reset() {
+    this.motor.reset();
+    this.sync();
+  }
+  fixed(input: InputManager) {
+    const x = this.inspect ? 0 : input.axis("right", "left"),
+      z = this.inspect ? 0 : input.axis("back", "forward");
+    this.motor.advance(x, z, this.view.yaw, input.held.has(bindings.fast));
+  }
+  update(dt: number, alpha: number, input: InputManager, s: Settings) {
+    const root = this.model.root,
+      m = this.motor;
+    root.position.lerpVectors(m.previous, m.position, alpha);
+    root.rotation.y = m.yaw;
+    this.anim.update(dt, m.mode, m.speed);
+    if (!this.inspect) this.view.update(root.position, m.yaw, input, dt, s);
+    root.visible = this.inspect || this.view.actual > 0.72;
+  }
+  dispose() {
+    this.helper?.dispose();
+    this.helper?.removeFromParent();
+    this.anim.dispose();
+    this.blade.dispose();
+    this.model.dispose();
+    this.motor.dispose();
+  }
+}

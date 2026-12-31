@@ -1,0 +1,34 @@
+{
+  "name": "eternal-17",
+  "private": true,
+  "type": "module",
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "vite",
+    "assets:jack": "node tools/blender/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src tests",
+    "format": "prettier --write src tests index.html",
+    "preview": "vite preview",
+    "smoke": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.3",
+    "three": "~0.180.0",
+    "@fontsource/cinzel": "^5.2.5",
+    "@fontsource/cormorant-garamond": "^5.2.5"
+  },
+  "devDependencies": {
+    "@types/three": "~0.180.0",
+    "vite": "^7.2.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0",
+    "eslint": "^9.39.0",
+    "typescript-eslint": "^8.46.0",
+    "prettier": "^3.6.0",
+    "playwright-core": "^1.56.0"
+  }
+}
